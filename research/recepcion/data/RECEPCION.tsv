@@ -53,3 +53,15 @@ fecha_hora	superficie	metrica	valor	unidad	clase	ventana	estado
 2026-11-17T21:05:48Z	devto	comentarios	0	comentario	SENAL_DEVTO	lifetime	MEDIDO
 2026-11-17T21:05:48Z	devto	publicado	1	booleano	ESTADO_PIEZA	lifetime	MEDIDO
 2026-11-17T21:05:48Z	devto	horas_desde_publicacion	1.68	hora	ESTADO_PIEZA	lifetime	MEDIDO
+2026-11-17T21:18:27Z	github	vistas_pagina	2	vista	LECTOR	14d	MEDIDO
+2026-11-17T21:18:27Z	github	vistas_pagina_unicas	2	vista	POBLACION	14d	MEDIDO
+2026-11-17T21:18:27Z	github	estrellas	0	estrella	SENAL	14d	MEDIDO
+2026-11-17T21:18:27Z	github	forks	0	fork	SENAL	14d	MEDIDO
+2026-11-17T21:18:27Z	github	clones	488	clon	CLON	14d	MEDIDO
+2026-11-17T21:18:27Z	github	clones_unicos	168	clon_unico	CLON_UNICO	14d	MEDIDO
+2026-11-17T21:18:27Z	github	runs_ci	137	corrida	HUELLA_PROPIA	14d	MEDIDO
+2026-11-17T21:18:27Z	devto	vistas_pagina	16	vista	LECTOR_DEVTO	lifetime	MEDIDO
+2026-11-17T21:18:27Z	devto	reacciones	0	reaccion	SENAL_DEVTO	lifetime	MEDIDO
+2026-11-17T21:18:27Z	devto	comentarios	0	comentario	SENAL_DEVTO	lifetime	MEDIDO
+2026-11-17T21:18:27Z	devto	publicado	1	booleano	ESTADO_PIEZA	lifetime	MEDIDO
+2026-11-17T21:18:27Z	devto	horas_desde_publicacion	1.89	hora	ESTADO_PIEZA	lifetime	MEDIDO

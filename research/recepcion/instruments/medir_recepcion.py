@@ -82,11 +82,33 @@ Reglas que este instrumento NO negocia:
     consecuencia que se puede leer mal. La rama D (NO_MEDIDO) no es un veredicto
     sobre el objeto: es un fallo del instrumento y se reejecuta.
 
+12. `page_views_count` NO viaja por `/api/articles/<id>`, ni siquiera con la llave
+    del autor. Medido 17-Nov-2026 sobre el articulo 5059635: la ruta del articulo
+    devuelve el campo en `null` con llave y sin llave, mientras que la coleccion
+    del autor (`/api/articles/me/published`) devuelve 16. Es decir: la cifra
+    existia y el lector pedia la puerta equivocada. Leer la ruta equivocada no da
+    un cero, da NO_MEDIDO -- y con P3 en cero la regla 4B no puede separar la
+    rama A de la B, asi que el dia del corte habria devuelto rama D para siempre:
+    un instrumento caido disfrazado de prudencia. Sin DEVTO_PAGINA_MAX la
+    coleccion se recorre entera.
+
+13. La llave de dev.to NO se hereda del entorno: se lee del archivo que declara
+    `--llave-devto`. Medido 17-Nov-2026 en `~/primer/.env.local`: sourcear ese
+    archivo para obtener `DEV_TO_API_KEY` exporta tambien un `GITHUB_TOKEN` de 40
+    caracteres que la API rechaza (`Bad credentials`), de modo que el instrumento
+    medía dev.to y perdia github en el mismo acto -- y el veredicto salia RAMA D
+    con las dos mitades caidas por causas distintas y ninguna visible. Por eso
+    `--llave-devto` saca UNA variable de UN archivo y no exporta nada mas: la
+    credencial que entra es la que se pidio, y queda auditada en una linea
+    (`n caracteres, prefijo xxxx`) sin publicar el valor. `DEVTO_API_KEY` del
+    entorno sigue valiendo para CI, donde no hay archivo que leer.
+
 Uso:
     medir_recepcion.py --recid 24323318 --repo alexisromtz-lab/auditor-toolkit --articulo 5059635
     medir_recepcion.py --recid 24323318 --repo alexisromtz-lab/auditor-toolkit
     medir_recepcion.py --repo alexisromtz-lab/auditor-toolkit --canal
     medir_recepcion.py --repo alexisromtz-lab/auditor-toolkit --articulo 5059635 --veredicto
+    medir_recepcion.py --repo alexisromtz-lab/auditor-toolkit --articulo 5059635 --veredicto --llave-devto ~/primer/.env.local
     medir_recepcion.py --self-test
 """
 
@@ -99,6 +121,7 @@ import subprocess
 import sys
 import urllib.request
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 ESPERA_S = 20
 DIAS_VENTANA_GITHUB = 14     # la API de trafico devuelve una ventana movil
@@ -118,6 +141,12 @@ UMBRAL_POBLACION = 15  # vistas unicas del repositorio, sellado en la enmienda 4
 UMBRAL_DEVTO = 50      # vistas del articulo, sellado en la enmienda 4B
 REFERRER_INTERNO = "github.com"
 
+# `page_views_count` solo existe en la coleccion del autor (regla 12 del
+# docstring). 100 por pagina es el maximo publicado por dev.to; el tope de
+# paginas evita un bucle infinito si la API ignorase el parametro.
+DEVTO_POR_PAGINA = 100
+DEVTO_PAGINA_MAX = 20
+
 
 class _ParserDeContrato(argparse.ArgumentParser):
     """argparse sale con 2; aqui 2 significa NO_MEDIDO, no "argumento malo"."""
@@ -130,27 +159,53 @@ class _ParserDeContrato(argparse.ArgumentParser):
 # ---------------------------------------------------------------- transporte
 
 
-def _json_remoto(url: str) -> dict:
+def _json_remoto(url: str, cabeceras: dict | None = None) -> dict | list:
     peticion = urllib.request.Request(
         url,
-        headers={"Accept": "application/json", "User-Agent": "platino-recepcion/1"},
+        headers={"Accept": "application/json", "User-Agent": "platino-recepcion/1",
+                 **(cabeceras or {})},
     )
     with urllib.request.urlopen(peticion, timeout=ESPERA_S) as respuesta:
         return json.loads(respuesta.read().decode("utf-8"))
 
 
+def _entorno_gh(limpio: bool) -> dict:
+    """Entorno para `gh`. `limpio=True` retira las credenciales heredadas.
+
+    Regla 13: un `GITHUB_TOKEN` muerto en el entorno gana sobre la sesion de `gh`
+    y convierte cada lectura en 401 -- medido 17-Nov-2026. Si el primer intento
+    falla se reintenta sin ellas, que es como `gh` vuelve a su credencial propia.
+    """
+    if not limpio:
+        return dict(os.environ)
+    return {clave: valor for clave, valor in os.environ.items()
+            if clave not in ("GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN")}
+
+
+def _gh(args: list[str]) -> subprocess.CompletedProcess | None:
+    """Ejecuta `gh` con la credencial del entorno; si falla, sin ella."""
+    for limpio in (False, True):
+        if limpio and not ({"GH_TOKEN", "GITHUB_TOKEN"} & set(os.environ)):
+            break  # no habia nada heredado que retirar
+        try:
+            proceso = subprocess.run(
+                ["gh", *args],
+                capture_output=True,
+                text=True,
+                timeout=ESPERA_S,
+                env=_entorno_gh(limpio),
+            )
+        except (OSError, subprocess.SubprocessError):
+            return None
+        if proceso.returncode == 0:
+            return proceso
+    return None
+
+
 def _json_gh(ruta: str) -> dict | None:
     """GitHub exige credencial; si no la hay, devuelve None (NO_MEDIDO)."""
-    try:
-        proceso = subprocess.run(
-            ["gh", "api", f"repos/{ruta}"],
-            capture_output=True,
-            text=True,
-            timeout=ESPERA_S,
-        )
-    except (OSError, subprocess.SubprocessError):
-        return None
-    if proceso.returncode != 0:
+    proceso = _gh(["api", f"repos/{ruta}"])
+    if proceso is None:
         return None
     try:
         return json.loads(proceso.stdout)
@@ -160,16 +215,8 @@ def _json_gh(ruta: str) -> dict | None:
 
 def _gh_jq(ruta: str, filtro: str) -> str | None:
     """Igual que _json_gh pero deja que `gh` aplique el filtro en el borde."""
-    try:
-        proceso = subprocess.run(
-            ["gh", "api", f"repos/{ruta}", "--jq", filtro],
-            capture_output=True,
-            text=True,
-            timeout=ESPERA_S,
-        )
-    except (OSError, subprocess.SubprocessError):
-        return None
-    if proceso.returncode != 0:
+    proceso = _gh(["api", f"repos/{ruta}", "--jq", filtro])
+    if proceso is None:
         return None
     return proceso.stdout.strip() or None
 
@@ -311,26 +358,70 @@ def leer_github(repo: str) -> dict:
     }
 
 
-def _vistas_devto(articulo: int, publico: dict) -> int | None:
-    """`page_views_count` solo viaja con llave de autor. Sin llave, NO_MEDIDO."""
-    if publico.get("page_views_count") is not None:
-        return publico["page_views_count"]
-    llave = os.environ.get("DEVTO_API_KEY")
+def leer_llave_devto(ruta: str | os.PathLike) -> str | None:
+    """Saca `DEV_TO_API_KEY` del archivo y no exporta ninguna otra variable.
+
+    Regla 13 del docstring: sourcear un `.env` ajeno trae credenciales que no se
+    pidieron -- medido 17-Nov-2026, un `GITHUB_TOKEN` muerto apago la mitad github
+    del instrumento. Aqui entra una sola llave y por un solo camino.
+    """
+    try:
+        texto = Path(ruta).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    for linea in texto.splitlines():
+        limpia = linea.strip()
+        if not limpia.startswith("DEV_TO_API_KEY="):
+            continue
+        valor = limpia.split("=", 1)[1].strip()
+        for comilla in ("'", '"'):
+            if len(valor) >= 2 and valor.startswith(comilla) and valor.endswith(comilla):
+                valor = valor[1:-1].strip()
+        return valor or None
+    return None
+
+
+def procedencia_llave(llave: str | None, origen: str | None) -> str:
+    """Audita la credencial sin publicarla: nombre, longitud y prefijo de 4."""
+    if not llave:
+        return "  llave dev.to: NO_MEDIDA (sin --llave-devto ni DEVTO_API_KEY)"
+    return f"  llave dev.to: {len(llave)} caracteres, prefijo {llave[:4]}... (de {origen})"
+
+
+def url_coleccion_devto(pagina: int) -> str:
+    """Ruta que SI publica `page_views_count`. La del articulo no lo publica."""
+    return (f"https://dev.to/api/articles/me/published"
+            f"?per_page={DEVTO_POR_PAGINA}&page={pagina}")
+
+
+def _vistas_devto(articulo: int, llave: str | None = None) -> int | None:
+    """`page_views_count` solo viaja en la coleccion del autor. Sin llave, NO_MEDIDO.
+
+    Medido 17-Nov-2026: `/api/articles/<id>` devuelve el campo en `null` con llave
+    y sin llave -- la ruta no lo publica, no es que falte permiso. Pedirlo ahi no
+    da un cero: da NO_MEDIDO, que es lo que la regla 4B lee para no decidir.
+    """
+    if llave is None:
+        llave = os.environ.get("DEVTO_API_KEY")
     if not llave:
         return None
-    try:
-        peticion = urllib.request.Request(
-            f"https://dev.to/api/articles/{articulo}",
-            headers={"Accept": "application/json", "api-key": llave,
-                     "User-Agent": "platino-recepcion/1"},
-        )
-        with urllib.request.urlopen(peticion, timeout=ESPERA_S) as respuesta:
-            return json.loads(respuesta.read().decode("utf-8")).get("page_views_count")
-    except Exception:
-        return None
+    cabeceras = {"api-key": llave}
+    for pagina in range(1, DEVTO_PAGINA_MAX + 1):
+        try:
+            coleccion = _json_remoto(url_coleccion_devto(pagina), cabeceras)
+        except Exception:  # llave muerta, red caida o 401: NO_MEDIDO
+            return None
+        if not isinstance(coleccion, list):
+            return None
+        for entrada in coleccion:
+            if entrada.get("id") == articulo:
+                return entrada.get("page_views_count")
+        if len(coleccion) < DEVTO_POR_PAGINA:
+            break
+    return None
 
 
-def leer_devto(articulo: int) -> dict:
+def leer_devto(articulo: int, llave: str | None = None) -> dict:
     """Superficie publica: reacciones y comentarios. Vistas exigen credencial.
 
     `alcanzable` separa "no publicado" (0 medido) de "no leido" (NO_MEDIDO).
@@ -345,7 +436,7 @@ def leer_devto(articulo: int) -> dict:
         "publicado": publico.get("published_at"),
         "reacciones": publico.get("positive_reactions_count"),
         "comentarios": publico.get("comments_count"),
-        "vistas": _vistas_devto(articulo, publico),
+        "vistas": _vistas_devto(articulo, llave),
     }
 
 
@@ -566,9 +657,11 @@ def imprimir_resumen(filas: list[dict], totales: dict) -> None:
 
 
 def self_test() -> int:
-    fallos = []
+    fallos: list[str] = []
+    cuentas: list[str] = []
 
     def comprobar(nombre: str, obtenido, esperado) -> None:
+        cuentas.append(nombre)
         if obtenido != esperado:
             fallos.append(f"{nombre}: esperado {esperado!r}, obtenido {obtenido!r}")
 
@@ -697,17 +790,52 @@ def self_test() -> int:
     comprobar("subdominio de github no es puerta", es_externo("gist.github.com"), False)
     comprobar("devto si es puerta", es_externo("dev.to"), True)
 
+    # 15. `page_views_count` viaja por la coleccion del autor, no por el articulo
+    #     (medido 17-Nov-2026: la ruta del articulo devuelve null con llave y sin
+    #     llave, y la coleccion devuelve 16). Pedir la ruta equivocada no da cero.
+    url_coleccion = url_coleccion_devto(1)
+    comprobar("la ruta de vistas es la coleccion", "/articles/me/published" in url_coleccion, True)
+    comprobar("la ruta de vistas no pide el articulo suelto", "/articles/9" in url_coleccion, False)
+    comprobar("la ruta de vistas pagina", "page=1" in url_coleccion, True)
+    llave_previa = os.environ.pop("DEVTO_API_KEY", None)
+    comprobar("sin llave no hay vistas", _vistas_devto(5059635), None)
+    if llave_previa is not None:
+        os.environ["DEVTO_API_KEY"] = llave_previa
+
+    # 16. La llave sale de un archivo declarado y de ningun otro sitio (regla 13):
+    #     sourcear el `.env` ajeno exporta credenciales que nadie pidio.
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as caja:
+        archivo = Path(caja) / ".env.local"
+        archivo.write_text(
+            "# comentario\nGITHUB_TOKEN=muerto\nDEV_TO_API_KEY='clave-de-prueba'\nOTRA=1\n",
+            encoding="utf-8",
+        )
+        comprobar("llave desde archivo", leer_llave_devto(archivo), "clave-de-prueba")
+        comprobar("comillas fuera", leer_llave_devto(archivo).startswith("'"), False)
+        comprobar("no exporta el archivo", os.environ.get("OTRA"), None)
+        comprobar("archivo inexistente", leer_llave_devto(Path(caja) / "no-existe"), None)
+        vacio = Path(caja) / "vacio.env"
+        vacio.write_text("DEV_TO_API_KEY=\n", encoding="utf-8")
+        comprobar("llave vacia es NO_MEDIDO", leer_llave_devto(vacio), None)
+    comprobar("procedencia no publica el valor",
+              "clave-de-prueba" in procedencia_llave("clave-de-prueba", "x"), False)
+    comprobar("procedencia si publica el prefijo",
+              "clav..." in procedencia_llave("clave-de-prueba", "x"), True)
+    comprobar("gh retira los tokens heredados", "GITHUB_TOKEN" in _entorno_gh(True), False)
+    comprobar("gh conserva el resto del entorno", "HOME" in _entorno_gh(True), True)
+
     if fallos:
         print(f"SELF-TEST FALLA: {len(fallos)} defecto(s)")
         for fallo in fallos:
             print(f"  - {fallo}")
         return 1
-    print("SELF-TEST OK: 34/34 (cero medido, fallo NO_MEDIDO, mixto, clon aislado, clon no aditivo, "
-          "version propia, github caido, devto no contamina, devto caido, devto senal propia, devto publicado, "
-          "clase pedida sin filas, clase no pedida, cabecera unica, cabecera anexada, huella del CI no contable, "
-          "cobertura como techo, cobertura sin poblacion, canal caido, canal vacio, canal medido, "
-          "unicas publicadas, conteo aparte, unicas fuera de LECTOR, poblacion no contable, "
-          "rama A, rama B, rama C, rama D, github no es puerta)")
+    # El numero lo dicta la cuenta, no una cadena escrita a mano: un "38/38"
+    # literal en un self-test es la misma clase de defecto que este fichero mide
+    # (el conteo se queda quieto mientras los canarios crecen).
+    total = len(cuentas)
+    print(f"SELF-TEST OK: {total}/{total} ({', '.join(cuentas)})")
     return 0
 
 
@@ -728,8 +856,19 @@ def main(argv: list[str] | None = None) -> int:
                         help="nombra el canal de las visitas que si hubo (referrers y rutas)")
     parser.add_argument("--veredicto", action="store_true",
                         help="aplica la regla sellada del 19-Nov (ramas A/B/C/D)")
+    parser.add_argument("--llave-devto", metavar="ARCHIVO",
+                        help="archivo .env del que se lee DEV_TO_API_KEY y NADA mas")
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args(argv)
+
+    if args.llave_devto:
+        llave = leer_llave_devto(args.llave_devto)
+        if llave is None:
+            parser.error(f"--llave-devto: no pude leer DEV_TO_API_KEY de {args.llave_devto}")
+        origen = args.llave_devto
+    else:
+        llave = os.environ.get("DEVTO_API_KEY") or None
+        origen = "el entorno" if llave else None
 
     if args.self_test:
         return self_test()
@@ -749,11 +888,13 @@ def main(argv: list[str] | None = None) -> int:
         if not args.repo:
             parser.error("--veredicto exige --repo")
         github = leer_github(args.repo)
-        devto = leer_devto(args.articulo) if args.articulo else None
+        devto = leer_devto(args.articulo, llave) if args.articulo else None
         filas = construir_filas([], github, devto)
         canal = leer_canal(args.repo)
         rama, motivo = decidir(filas, canal)
         imprimir_veredicto(rama, motivo, filas, canal)
+        if args.articulo:
+            print(procedencia_llave(llave, origen))
         if rama == "D":
             print("  Un fallo del instrumento no es un veredicto sobre el objeto: se reejecuta.")
             return 2
@@ -774,7 +915,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.repo:
         github = leer_github(args.repo)
 
-    devto = leer_devto(args.articulo) if args.articulo else None
+    devto = leer_devto(args.articulo, llave) if args.articulo else None
 
     filas = construir_filas(zenodo, github, devto)
     momento = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")

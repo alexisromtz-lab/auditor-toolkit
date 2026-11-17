@@ -20,7 +20,7 @@ presencia» es una opinión. Este directorio la convierte en un estado medible.
 | `LECTOR_DEVTO` | `NO_MEDIDO` | `page_views_count` exige credencial de autor |
 | `SENAL_DEVTO` | **0** | reacciones + comentarios del artículo |
 
-## Cuatro trampas que el instrumento se niega a repetir
+## Cinco trampas que el instrumento se niega a repetir
 
 1. **Un clon no es un lector, y muchas veces es la huella del observador.**
    `architecture-audit.yml` clona este mismo repositorio dos veces por corrida: una
@@ -67,6 +67,28 @@ presencia» es una opinión. Este directorio la convierte en un estado medible.
    Ahora se publica `vistas_pagina_unicas` en clase `POBLACION`, que no se suma a
    `LECTOR`: sería contar dos veces al mismo lector. **El umbral no se movió**; se
    alineó el instrumento al nombre que la regla ya tenía.
+5. **La cifra existía y el lector pedía la puerta equivocada.** `page_views_count`
+   **no viaja** en `GET /api/articles/<id>`, ni siquiera con la `api-key` del
+   autor: ese campo vuelve `null` con llave y sin llave. Viaja en la colección del
+   autor, `GET /api/articles/me/published`. Medido el 17-11-2026 a las 21:14Z: el
+   artículo suelto respondía `page_views_count: null` (HTTP 200, las dos veces) y
+   la colección respondía **16**. El lector anterior no estaba roto de red: pedía
+   una puerta que no publica el dato, así que el 19-11 habría devuelto
+   `NO_MEDIDO` — y con `P1 >= 15` y `P3 = 0`, la regla habría caído en **rama D**,
+   el operador habría reejecutado, y un instrumento roto se habría leído como
+   prudencia. Una ruta equivocada no produce un error: produce una ausencia con
+   forma de cero.
+
+   Dos consecuencias, las dos en el contrato del instrumento. (a) La llave se lee
+   de un archivo declarado, `--llave-devto ARCHIVO`, y de **ningún otro sitio**:
+   `sourcear` un `.env` ajeno exporta lo que uno no pidió. Medido ese mismo día:
+   `~/primer/.env.local` exporta además un `GITHUB_TOKEN` de 40 caracteres que
+   GitHub contesta con `Bad credentials`, y ese token muerto **apaga toda la mitad
+   de GitHub del instrumento** (`gh` falla, la superficie queda `NO_MEDIDO`) sin
+   decir por qué. `--llave-devto` lee `DEV_TO_API_KEY` y nada más. (b) `gh` se
+   invoca dos veces cuando falla: la segunda sin `GH_TOKEN`/`GITHUB_TOKEN` en el
+   entorno, para que caiga a la credencial de su propio llavero. Asimétrico a
+   propósito: el reintento sólo ocurre sobre un fallo ya medido.
 
 ## Superficies distintas, clases distintas
 
@@ -82,10 +104,10 @@ cuenta a ese mismo lector: sumarlos daría el doble de la audiencia real.
 ## Reproducir
 
 ```bash
-python3 instruments/medir_recepcion.py --self-test          # 34/34, sin red
+python3 instruments/medir_recepcion.py --self-test          # 61/61, sin red
 python3 instruments/medir_recepcion.py \
   --recid 24323318 --repo alexisromtz-lab/auditor-toolkit --articulo 5059635 \
-  --tsv data/RECEPCION.tsv
+  --llave-devto ~/primer/.env.local --tsv data/RECEPCION.tsv
 python3 instruments/medir_recepcion.py \
   --repo alexisromtz-lab/auditor-toolkit --canal           # nombra el canal, no escribe
 python3 instruments/medir_recepcion.py \
@@ -157,3 +179,9 @@ vuelve vacío, quien falla es el instrumento, no el canal.
 - `NO_MEDIDO` no es cero. Una clase pedida sin filas totaliza `NO_MEDIDO`, no `0`.
 - Sólo dos superficies hablan de personas: dev.to y GitHub. El resto del tráfico del
   repositorio no es atribuible a un lector.
+- `page_views_count` de dev.to se lee de **la colección del propio autor**: la API
+  no publica las vistas de un artículo ajeno, y pagina de 100 en 100 (tope
+  declarado `DEVTO_PAGINA_MAX = 20`). Es una cifra de **vistas de página**, no de
+  visitantes únicos: la API no expone únicos.
+- El tope de páginas se declara porque es un techo de lectura, no porque se haya
+  alcanzado: hoy entran en una sola página (26 artículos).

@@ -320,3 +320,85 @@ ENMIENDA 5 — 2026-11-17T21:06Z — LA REGLA NOMBRABA UNA CIFRA QUE LA TABLA NO
     P1 = vistas_pagina_unicas .......... 2   (umbral 15)
     P3 = referrers externos ............ 0   (umbral 1)
     P4 = vistas_pagina dev.to .......... NO_MEDIDO (sin DEVTO_API_KEY)
+
+--------------------------------------------------------------------------------
+ENMIENDA 6 — LA CIFRA EXISTIA Y EL LECTOR PEDIA LA PUERTA EQUIVOCADA
+Sellada 2026-11-17T21:20Z, dentro de la ventana del 19-11 y sin tocar la ventana.
+--------------------------------------------------------------------------------
+
+6A. EL DEFECTO: UNA RUTA QUE NO PUBLICA EL CAMPO
+
+  `page_views_count` no viaja en `GET /api/articles/<id>`. Medido el 17-11-2026:
+
+    GET /api/articles/5059635                HTTP 200  page_views_count = null
+    GET /api/articles/5059635  + api-key     HTTP 200  page_views_count = null
+    GET /api/articles/me/published           HTTP 200  26 articulos, id 5059635
+                                             page_views_count = 16
+
+  El campo existe y la llave es buena (`/api/users/me` -> HTTP 200, alexisromtz7).
+  Lo que estaba mal era la puerta. El lector anterior devolvia `None` en el caso
+  normal, no en el caso de error: el 19-11 habria publicado P4 `NO_MEDIDO` con la
+  cifra disponible en la API. Con P1 >= 15 y P3 = 0, `decidir()` habria devuelto
+  rama D, el operador habria reejecutado, y la reejecucion habria dado lo mismo:
+  un instrumento roto leido como prudencia. Una ruta equivocada no produce un
+  error, produce una ausencia con forma de cero.
+
+  Correccion: `_vistas_devto` pagina la coleccion del autor
+  (`DEVTO_POR_PAGINA = 100`, `DEVTO_PAGINA_MAX = 20`), busca el id y devuelve su
+  `page_views_count`; cualquier excepcion sigue siendo `None`, no 0.
+
+6B. EL SEGUNDO DEFECTO: LA CREDENCIAL QUE ENTRA SIN QUE NADIE LA PIDA
+
+  Obtener la llave de dev.to `sourceando` un `.env` ajeno exporta, ademas, lo que
+  ese archivo tenga. Medido el 17-11-2026 sobre `~/primer/.env.local`: exporta un
+  `GITHUB_TOKEN` de 40 caracteres que GitHub contesta con `Bad credentials`. Ese
+  token muerto apaga toda la mitad GitHub del instrumento —`gh` falla, la
+  superficie queda `NO_MEDIDO`— y el sintoma que se ve es RAMA D, no un error de
+  credencial. El defecto no estaba en la llave buena: estaba en la vecina.
+
+  Correccion: `--llave-devto ARCHIVO` lee `DEV_TO_API_KEY` y NADA mas; no exporta
+  el archivo al entorno. La llave del entorno (`DEVTO_API_KEY`) sigue siendo valida
+  para CI, y el flag gana sobre ella. Archivo ilegible o valor vacio -> RC 20.
+  `_gh` reintenta una vez con `GH_TOKEN`/`GITHUB_TOKEN`/`GH_ENTERPRISE_TOKEN`
+  retirados, para caer al llavero propio. Asimetrico a proposito: el reintento
+  solo ocurre sobre un fallo ya medido.
+
+6C. LA LINEA BASE QUE FALTABA: P4 = 16
+
+  Medido el 2026-11-17T21:18:27Z (`devto vistas_pagina 16`, fila en RECEPCION.tsv).
+  `published_at` del articulo: 2026-11-17T19:24:53Z. La lectura ocurre a
+  T+1h53m34s de la publicacion: NO es una medida de la ventana cerrada, es su
+  linea base, y se declara como tal. El 19-11 a las 19:24:53Z el delta contra 16
+  es lo que se mide. Umbral declarado: `UMBRAL_DEVTO = 50`.
+
+  La fila `devto vistas_pagina NO_MEDIDO` del 21:05:48Z NO se borra: queda en la
+  tabla como lo que fue —el mismo campo, leido por la puerta equivocada— y la fila
+  del 21:18:27Z la sucede. La transicion es el dato.
+
+  Nota sobre el nombre: `vistas_pagina` es conteo de vistas de pagina, no
+  visitantes unicos. La rama A/B no decide con esta cifra sola; P4 es el umbral
+  que separa «hubo puerta y no la usaron» de «no hubo puerta».
+
+6D. VERIFICACION AL SELLAR (2026-11-17T21:20Z)
+
+    self-test del instrumento .......... 61/61 (reglas 15 y 16 nuevas)
+    tests/test_recepcion.py ............ 17 OK (94 en la suite completa)
+    medir_alcance.py --self-test ....... 74/74 (sin regresion)
+    --veredicto en vivo ................ RAMA C, RC 0
+    procedencia de la llave ............ 24 caracteres, prefijo cTkx... (archivo declarado)
+    P1 = vistas_pagina_unicas .......... 2    (umbral 15)
+    P3 = referrers externos ............ 0    (umbral 1)
+    P4 = vistas_pagina dev.to .......... 16   (umbral 50)
+
+  Hallazgo colateral, misma clase de defecto: el self-test imprimia
+  `SELF-TEST OK: 34/34` con **61** canarios corriendo. El numero era un literal.
+  Ahora lo dicta la cuenta y `tests/test_recepcion.py` lo lee en vez de memorizarlo
+  (comprueba `corridos == declarados` y un piso de 61). Un conteo escrito a mano en
+  un verificador es la misma trampa que este fichero mide, un piso mas abajo.
+
+6E. NADA DE ESTO TOCA LA VENTANA
+
+  Las correcciones son del instrumento: no publican, no escriben en dev.to ni en
+  Zenodo, no crean lectores. La ventana del 19-11 sigue intacta, la variable que
+  decide sigue siendo la misma y su linea base queda declarada con hora. Lo unico
+  que cambia es que el 19-11 el instrumento puede medir en vez de devolver D.

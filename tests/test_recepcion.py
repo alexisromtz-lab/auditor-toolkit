@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import csv
 import importlib.util
+import re
 import subprocess
 import sys
 import unittest
@@ -56,7 +57,34 @@ class TestRecepcion(unittest.TestCase):
             timeout=120,
         )
         self.assertEqual(proceso.returncode, 0, proceso.stdout + proceso.stderr)
-        self.assertIn("SELF-TEST OK: 34/34", proceso.stdout)
+        # El conteo se lee, no se memoriza: un literal aqui se queda quieto
+        # mientras los canarios crecen (medido 17-Nov-2026: decia 34 y corrian 61).
+        coincidencia = re.search(r"SELF-TEST OK: (\d+)/(\d+)", proceso.stdout)
+        self.assertIsNotNone(coincidencia, proceso.stdout)
+        corridos, declarados = (int(g) for g in coincidencia.groups())
+        self.assertEqual(corridos, declarados, "el self-test declara un total que no corrio")
+        self.assertGreaterEqual(corridos, 61, "canarios perdidos en el camino")
+
+    def test_llave_devto_ilegible_es_rc_20(self) -> None:
+        # Un archivo que no se puede leer es un error de invocacion, no un objeto
+        # sin medir: por eso 20 y no 2. Y el mensaje nombra el archivo, porque un
+        # `NO_MEDIDO` sin causa se lee como averia del objeto.
+        proceso = subprocess.run(
+            [
+                sys.executable,
+                str(INSTRUMENTO),
+                "--repo",
+                "alexisromtz-lab/auditor-toolkit",
+                "--veredicto",
+                "--llave-devto",
+                "/tmp/no-existe-recepcion/.env.local",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        self.assertEqual(proceso.returncode, 20, proceso.stdout + proceso.stderr)
+        self.assertIn("/tmp/no-existe-recepcion/.env.local", proceso.stderr)
 
     def test_tsv_tiene_una_sola_cabecera(self) -> None:
         texto = TSV.read_text(encoding="utf-8")
