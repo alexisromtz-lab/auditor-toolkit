@@ -264,6 +264,34 @@ class TestRecepcion(unittest.TestCase):
         )
         self.assertEqual(proceso.returncode, 20, proceso.stderr)
 
+    def test_el_parser_no_fabrica_ceros(self) -> None:
+        """Un 0 fabricado convierte la rama D en rama B el día del corte.
+
+        Medido 17-Nov-2026: la ruta del artículo devuelve `page_views_count: null`
+        con llave y sin llave. Si el parser tradujera esa ausencia a 0, la regla
+        leería "no hay vistas" donde dice "no pude medir" y elegiría B (el cuello
+        es la puerta) en lugar de D (reejecuta, no decide). El error simétrico
+        —borrar un 0 real— apagaría la decisión igual, así que se fijan las dos
+        orillas.
+        """
+        original = self.m._json_remoto
+
+        def vistas_de(payload):
+            self.m._json_remoto = lambda url, cabeceras=None: payload
+            try:
+                return self.m._vistas_devto(5059635, "clave-de-prueba")
+            finally:
+                self.m._json_remoto = original
+
+        self.assertEqual(vistas_de([{"id": 5059635, "page_views_count": 0}]), 0)
+        self.assertIsNone(vistas_de([{"id": 5059635, "page_views_count": None}]))
+        self.assertIsNone(vistas_de([{"id": 5059635}]))
+        self.assertIsNone(vistas_de([{"id": 1, "page_views_count": 9}]))
+        self.assertIsNone(vistas_de([]))
+        self.assertIsNone(vistas_de({"error": "nope"}))
+        self.assertEqual(vistas_de(["basura", {"id": 5059635, "page_views_count": 4}]), 4)
+        self.assertIs(self.m._json_remoto, original, "el canario dejó el lector tocado")
+
     def test_devto_no_contamina_lector(self) -> None:
         github = {
             "estrellas": 0,

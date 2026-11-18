@@ -414,7 +414,7 @@ def _vistas_devto(articulo: int, llave: str | None = None) -> int | None:
         if not isinstance(coleccion, list):
             return None
         for entrada in coleccion:
-            if entrada.get("id") == articulo:
+            if isinstance(entrada, dict) and entrada.get("id") == articulo:
                 return entrada.get("page_views_count")
         if len(coleccion) < DEVTO_POR_PAGINA:
             break
@@ -825,6 +825,32 @@ def self_test() -> int:
               "clav..." in procedencia_llave("clave-de-prueba", "x"), True)
     comprobar("gh retira los tokens heredados", "GITHUB_TOKEN" in _entorno_gh(True), False)
     comprobar("gh conserva el resto del entorno", "HOME" in _entorno_gh(True), True)
+
+    # 17. El parser no fabrica ceros ni borra los medidos (reglas 4 y 12): un 0
+    #     real es 0, y una ausencia es None. Un cero fabricado convierte la rama D
+    #     ("no puedo separar") en rama B ("el cuello es la puerta") el dia del
+    #     corte, y el error simetrico -- borrar un 0 real -- tambien la desactiva.
+    remoto_previo = globals()["_json_remoto"]
+
+    def vistas_de(payload):
+        globals()["_json_remoto"] = lambda url, cabeceras=None: payload
+        try:
+            return _vistas_devto(5059635, "clave-de-prueba")
+        finally:
+            globals()["_json_remoto"] = remoto_previo
+
+    comprobar("cero de vistas medido",
+              vistas_de([{"id": 5059635, "page_views_count": 0}]), 0)
+    comprobar("vistas nulas son NO_MEDIDO",
+              vistas_de([{"id": 5059635, "page_views_count": None}]), None)
+    comprobar("vistas ausentes son NO_MEDIDO", vistas_de([{"id": 5059635}]), None)
+    comprobar("articulo fuera de la coleccion",
+              vistas_de([{"id": 1, "page_views_count": 9}]), None)
+    comprobar("coleccion vacia", vistas_de([]), None)
+    comprobar("coleccion ilegible", vistas_de({"error": "nope"}), None)
+    comprobar("entrada no-dict no rompe el lector",
+              vistas_de(["basura", {"id": 5059635, "page_views_count": 4}]), 4)
+    comprobar("el lector queda restaurado", globals()["_json_remoto"], remoto_previo)
 
     if fallos:
         print(f"SELF-TEST FALLA: {len(fallos)} defecto(s)")

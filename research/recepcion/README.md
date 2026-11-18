@@ -104,7 +104,7 @@ cuenta a ese mismo lector: sumarlos daría el doble de la audiencia real.
 ## Reproducir
 
 ```bash
-python3 instruments/medir_recepcion.py --self-test          # 61/61, sin red
+python3 instruments/medir_recepcion.py --self-test          # sin red; el conteo lo publica la corrida
 python3 instruments/medir_recepcion.py \
   --recid 24323318 --repo alexisromtz-lab/auditor-toolkit --articulo 5059635 \
   --llave-devto ~/primer/.env.local --tsv data/RECEPCION.tsv
@@ -185,3 +185,9 @@ vuelve vacío, quien falla es el instrumento, no el canal.
   visitantes únicos: la API no expone únicos.
 - El tope de páginas se declara porque es un techo de lectura, no porque se haya
   alcanzado: hoy entran en una sola página (26 artículos).
+- Un `0` medido y una ausencia **no comparten valor en el parser**, y el
+  `--self-test` fija las dos orillas (`page_views_count: 0` → `0`; campo nulo,
+  campo ausente o artículo fuera de la colección → `None`). Sin esas dos orillas
+  un cero fabricado convertiría la rama D («no puedo separar») en rama B («el
+  cuello es la puerta») el día del corte — y el error simétrico apagaría la
+  decisión igual.
