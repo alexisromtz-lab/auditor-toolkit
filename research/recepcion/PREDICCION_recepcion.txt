@@ -402,3 +402,74 @@ Sellada 2026-11-17T21:20Z, dentro de la ventana del 19-11 y sin tocar la ventana
   Zenodo, no crean lectores. La ventana del 19-11 sigue intacta, la variable que
   decide sigue siendo la misma y su linea base queda declarada con hora. Lo unico
   que cambia es que el 19-11 el instrumento puede medir en vez de devolver D.
+
+
+ENMIENDA 7 — 2026-11-18T15:28Z — P2 SE CUMPLIO, Y NO FUE UN ACTO PROPIO
+===========================================================================
+
+7A. EL INCREMENTO, ACOTADO POR AMBOS EXTREMOS
+
+  `version_downloads` del zip v0.2.0 paso de 0 a 1 dentro de la ventana. El
+  ultimo cero sellado es 2026-11-17T21:05:48Z; el primer uno leido es
+  2026-11-18T15:20:13Z. Cuatro lecturas en cero lo preceden (19:30:51Z,
+  19:36:59Z, 20:41:39Z, 21:05:48Z) y ninguna lo contiene.
+
+    intervalo del suceso ... (2026-11-17T21:05:48Z, 2026-11-18T15:20:13Z]
+    ancho ................... 18 h 14 min 25 s
+    doble sonda estable ..... SI (15:20:13Z y 15:21:00Z; revalidado a
+                              15:27:56Z y 15:27:59Z, misma cifra)
+    P2 (umbral >= 1) ........ CUMPLIDA
+
+7B. LOS DOS CONTADORES CUADRAN; NO HAY ANOMALIA QUE EXPLICAR
+
+  El registro publica `downloads: 2` y `version_downloads: 1`, con un solo
+  archivo. La diferencia NO es un defecto del contador: la tabla ya tenia el
+  otra descarga, sellada desde su primera lectura.
+
+    zenodo/v0.1.0 descargas_zip = 1  ->  en las CUATRO lecturas en 0 del
+                                         zip v0.2.0, desde 19:30:51Z
+    zenodo/v0.2.0 descargas_zip = 0  ->  las cuatro, hasta 21:05:48Z
+    zenodo/v0.2.0 descargas_zip = 1  ->  15:20:13Z en adelante
+
+  2 de por vida = 1 de v0.1.0 (previa) + 1 de v0.2.0 (el suceso). La aritmetica
+  cierra contra la tabla, no contra una hipotesis. Queda escrito para que ningun
+  lector futuro lea el `2` como «dos descargas del zip nuevo».
+
+7C. LA ATRIBUCION: HAY SENAL, NO HAY LECTOR NOMBRADO
+
+  Cuatro actores posibles: tres descartados por medicion, uno no medible.
+
+    el instrumento ...... NO. Todo el repo toca Zenodo por un solo endpoint,
+                          `api/records/<id>/versions`, que sirve metadatos. La
+                          clase de URL `/files/<...>/content` —la unica que
+                          descarga bytes— tiene CERO coincidencias en el arbol.
+    el CI ............... NO. Cero coincidencias de `zenodo` en
+                          `.github/workflows/`: ningun flujo puede descargar de
+                          Zenodo sin nombrarlo.
+    el dueño ............ NO. Testimonio suyo el 2026-11-18, previo al
+                          veredicto: nunca descargo el zip.
+    un tercero .......... NO_MEDIDO. Un contador de 1 no identifica quien.
+
+  Se declara lo que la cifra sostiene y nada mas: el artefacto salio del
+  repositorio hacia alguien que no es su autor. Eso es presencia externa
+  medida; no es un lector identificado. Escribir «alguien nos encontro» seria
+  cambiar un contador por una biografia.
+
+7D. LA CORRECCION DEL METADATO NO ES RETROACTIVA, Y ESO SE MIDE
+
+  `.zenodo.json` en HEAD ya declara dos relaciones (isSupplementedBy a la web
+  desplegada, isDerivedFrom al repositorio). El registro publicado 24323318
+  sigue sirviendo UNA. No es un fallo del arreglo: Zenodo lee la declaracion al
+  depositar. El parentesco nuevo existe a partir del siguiente deposito
+  (v0.2.1), no en este. Corregir 24323318 seria un acto sobre un objeto ya
+  publicado y, ademas, un estado nuevo dentro de la ventana: fuera de alcance.
+
+7E. NADA DE ESTO MUEVE UN UMBRAL NI UNA RAMA
+
+  El umbral P2 valia >= 1 antes de este bloque y sigue valiendo >= 1: el bloque
+  no renegocia una prediccion, registra que se cumplio y con que incertidumbre.
+  La rama A/B/C/D la sigue decidiendo `vistas_pagina` unicas (enmienda 4B); el
+  zip no decide ninguna rama. La ventana, el sensor `medir_recepcion.py` y el
+  articulo vivo 5059635 quedan intactos. Descargar el zip sigue PROHIBIDO hasta
+  despues del veredicto: verificarlo seria forjar la cifra que este bloque
+  acaba de sellar.

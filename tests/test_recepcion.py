@@ -19,6 +19,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 CARPETA = REPO_ROOT / "research" / "recepcion"
 INSTRUMENTO = CARPETA / "instruments" / "medir_recepcion.py"
 TSV = CARPETA / "data" / "RECEPCION.tsv"
+PREDICCION = CARPETA / "PREDICCION_recepcion.txt"
 COLUMNAS = [
     "fecha_hora",
     "superficie",
@@ -323,6 +324,32 @@ class TestRecepcion(unittest.TestCase):
         self.assertIsNone(totales["LECTOR_DEVTO"])
         self.assertEqual(totales["SENAL"], 0)
         self.assertEqual(totales["SENAL_DEVTO"], 6)
+
+    def test_el_pre_registro_declara_cuatro_umbrales_y_cero_de_prosa(self) -> None:
+        """Una linea de prosa que arranca como un umbral se lee como un umbral.
+
+        Medido 2026-11-18: de los renglones con la forma `  P<n> ...`, cuatro
+        son umbrales sellados y uno es prosa de la enmienda 5C que empieza
+        igual. Quien grep-ee la convencion cuenta cinco umbrales donde hay
+        cuatro. El lector no adivina por sangria ni por posicion: un umbral se
+        reconoce porque el sello P1..P4 arrastra `cota_error` y la prosa no.
+        Un umbral sin cifra tampoco es un umbral.
+        """
+        texto = PREDICCION.read_text(encoding="utf-8")
+        renglones = [
+            linea
+            for linea in texto.splitlines()
+            if re.match(r"^  P[1-4]\b", linea)
+        ]
+        sellados = [linea for linea in renglones if "cota_error" in linea]
+        etiquetas = sorted(re.match(r"^  (P[1-4])\b", linea).group(1) for linea in sellados)
+        self.assertEqual(
+            etiquetas,
+            ["P1", "P2", "P3", "P4"],
+            "un umbral sellado falta, sobra o se repite: la convencion se rompio",
+        )
+        for linea in sellados:
+            self.assertRegex(linea, r">= \d+", "un umbral sin cifra no es un umbral")
 
 
 if __name__ == "__main__":
