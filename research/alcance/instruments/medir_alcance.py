@@ -66,6 +66,14 @@ Este lector mide la puerta. Reglas que NO negocia:
     el chrome del sitio, que enlaza por su cuenta. `https://...` crudo sale
     NO_MEDIDO con aviso, nunca un conteo que incluya la barra lateral.
 
+13. Red caida no fabrica cuerpo. `_json_http` devuelve None cuando no pudo
+    leer, y los cuatro peldaños lo propagan como None (NO_MEDIDO). Fabricar
+    `""` en su lugar no levanta nada: `""` se clasifica HUERFANO, y la pieza
+    se publica huerfana durante un corte de red. Medido 17-Nov-2026: dos
+    mutaciones (`or {}` -> `or {"body_markdown": ""}` en el llamador, y el
+    `except` de `_json_http` fabricando el dict) sobrevivian 74/74 en verde,
+    porque el self-test es offline por diseno y nadie ejercitaba la orilla.
+
 Superficies con lector, y el peldaño que cada una tiene de verdad — medido el
 17-Nov-2026, no supuesto:
     devto:<id>          markdown (`body_markdown`) y html (`body_html`, `--render`)
@@ -867,6 +875,34 @@ def self_test() -> int:
     caso("30d valor no http", codigo_declarado({"metadata": {"custom": {"code:codeRepository": "git@a:b"}}}), [])
     caso("30e sin metadatos", codigo_declarado(None), [])
 
+    # 31. la red caida no fabrica cuerpo: ilegible sigue siendo NO_MEDIDO
+    json_original = globals()["_json_http"]
+    urlopen_original = urllib.request.urlopen
+    url_sin_red = "https://ejemplo.mx/__sin_red__"
+    _CACHE.pop(url_sin_red, None)
+    try:
+        globals()["_json_http"] = lambda _url: None
+        caso("31a devto markdown sin red", _texto_devto(1), None)
+        caso("31b devto html sin red", _html_devto(1), None)
+        caso("31c zenodo sin red", _html_zenodo(1), None)
+        caso("31d gh sin red", _texto_gh("alexisromtz-lab/auditor-toolkit", ""), None)
+        caso("31e ese None se clasifica NO_MEDIDO", clasificar(_texto_devto(1), objeto), ("NO_MEDIDO", "ilegible"))
+
+        def urlopen_caido(*_args, **_kwargs):
+            raise OSError("sin red")
+
+        globals()["_json_http"] = json_original
+        urllib.request.urlopen = urlopen_caido
+        caso("31f urlopen que lanza no devuelve un dict", _json_http(url_sin_red), None)
+        caso("31g y no deja cuerpo en la cache", url_sin_red in _CACHE, True)
+        caso("31h la cache guarda el None, no un cuerpo", _CACHE.get(url_sin_red), None)
+    finally:
+        globals()["_json_http"] = json_original
+        urllib.request.urlopen = urlopen_original
+        _CACHE.pop(url_sin_red, None)
+    caso("31i el lector queda restaurado", globals()["_json_http"] is json_original, True)
+    caso("31j urlopen queda restaurado", urllib.request.urlopen is urlopen_original, True)
+
     fallos = [(nombre, obtenido, esperado) for nombre, obtenido, esperado in pruebas if obtenido != esperado]
     for nombre, obtenido, esperado in fallos:
         print(f"FALLO {nombre}: obtenido {obtenido!r} != esperado {esperado!r}")
@@ -874,7 +910,7 @@ def self_test() -> int:
         print(f"SELF-TEST FALLA: {len(fallos)} defecto(s)")
     print(f"SELF-TEST OK: {len(pruebas) - len(fallos)}/{len(pruebas)} (enlace, autolink, code span, fence, "
           "url desnuda, imagen, subruta, hermano, referencia, ilegible, alcance parcial, origen divergente, "
-          "html servido, superficies)")
+          "html servido, superficies, red caida)")
     return 1 if fallos else 0
 
 

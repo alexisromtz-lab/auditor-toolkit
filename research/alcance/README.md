@@ -101,7 +101,7 @@ python3 research/alcance/instruments/medir_alcance.py \
 python3 research/alcance/instruments/medir_alcance.py --pieza 999999999 \
   --debe https://github.com/alexisromtz-lab/auditor-toolkit
 
-# 74 reglas del instrumento, sin red
+# self-test del instrumento, sin red; el conteo lo publica la corrida
 python3 research/alcance/instruments/medir_alcance.py --self-test
 ```
 
@@ -223,6 +223,13 @@ sus metadatos es un mal cambio: la puerta ya está abierta.
 - No corrige la pieza. Es un lector; publicar exige un acto humano.
 - Si se pide `--origen` y no se puede leer, la fila dice `origen_ilegible`, no
   `sin_origen`: "no me dieron original" y "no pude leerlo" son estados distintos.
+- **La red caída no fabrica cuerpo.** `_json_http` devuelve `None` y los cuatro
+  peldaños lo propagan como `NO_MEDIDO`. Fabricar `''` en su lugar no levanta
+  nada: `''` se clasifica `HUERFANO` y la pieza se publica huérfana durante un
+  corte de red. El self-test es offline por diseño, así que esa orilla tiene
+  canarios propios que sustituyen `urlopen` y el lector remoto. Medido el
+  17-11-2026: antes de esos canarios, dos mutaciones que fabricaban cuerpo vacío
+  sobrevivían **74/74 en verde**.
 - El release de GitHub tiene **un** peldaño: no hay HTML servido que contrastar. La
   página renderizada autolinkea las URL desnudas, así que `SOLO_TEXTO/url_desnuda`
   sobre un release es un **falso rojo deliberado y barato**: el arreglo es un enlace
