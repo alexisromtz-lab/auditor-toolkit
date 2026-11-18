@@ -194,7 +194,10 @@ class TestRecepcion(unittest.TestCase):
             self.m._valor_github(filas, "runs_ci"), self.m._valor_github(filas, "clones")
         )
         self.assertIsNotNone(cobertura)
+        # Cota y no igualdad: cobertura es un cociente de clones, y los clones cambian
+        # cada dia; lo afirmado es que el CI explica parte del conteo.
         self.assertGreater(cobertura, 0.0)
+        # El techo si es el hallazgo: si el CI explicase la mayoria, no habria senal.
         self.assertLess(cobertura, 0.6, "el CI no explica el conteo de clones")
 
     def test_canal_exige_repo_y_sale_con_20(self) -> None:

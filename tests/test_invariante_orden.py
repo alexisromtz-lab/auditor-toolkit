@@ -59,6 +59,8 @@ class InvarianteOrdenTests(unittest.TestCase):
         for fila in _filas():
             if int(fila["rompen"]) == 0:
                 continue
+            # > 0 y no ==: cuantos reparadores tiene un SCC no es fijo; lo afirmado es
+            # que existe al menos uno medido, no un inventario que este archivo posea.
             self.assertGreater(
                 int(fila["reparan_global"]),
                 0,
