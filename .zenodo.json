@@ -29,6 +29,11 @@
       "identifier": "https://alexisromtz-lab.github.io/auditor-toolkit/",
       "relation": "isSupplementedBy",
       "resource_type": "software"
+    },
+    {
+      "identifier": "https://github.com/alexisromtz-lab/auditor-toolkit",
+      "relation": "isDerivedFrom",
+      "resource_type": "software"
     }
   ]
 }
