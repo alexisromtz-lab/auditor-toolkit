@@ -376,6 +376,43 @@ class TestAlcance(unittest.TestCase):
             "el cuerpo vivo ya no es normalizado + nota: hay una tercera mano",
         )
 
+    def test_la_nota_tiene_procedencia_conocida_y_fuente_ausente(self) -> None:
+        """La frontera borrador<->vivo: el delta existe y no lo produjo este repo.
+
+        Medido 2026-11-18: `git grep -F "Nota del metodo"` en el arbol de
+        `platino-labs` da 0 coincidencias sobre 4 archivos que mencionan
+        `vercel.app` y 5 ocurrencias de la URL; en este repo la unica aparicion es
+        la constante de arriba, que es la MEDIDA del delta y no su fuente. Los dos
+        artefactos que la nota enlaza si estan declarados, en el `bloque-520` del
+        otro arbol: el cuerpo que el mundo leyo tiene procedencia conocida y
+        fuente ausente. No se anota en prosa: se vuelve aserto, porque una nota
+        de prosa no impide que alguien pegue el bloque en el borrador y deje la
+        cadena de tres identidades describiendo algo que ya no es lo publicado.
+        """
+        self.assertEqual(NOTA_DEL_METODO.count("https://indice-rc.vercel.app"), 2)
+        self.assertIn("https://indice-rc.vercel.app/simulador.html", NOTA_DEL_METODO)
+        borrador = BORRADOR.read_text(encoding="utf-8")
+        self.assertNotIn(
+            "Nota del método",
+            borrador,
+            "el borrador ya trae la nota: el delta vivo<->borrador desaparecio y la "
+            "cadena ya no describe lo publicado",
+        )
+        superficie = REPO_ROOT / "case_studies"
+        con_nota = [
+            str(p.relative_to(REPO_ROOT))
+            for p in sorted(superficie.rglob("*"))
+            if p.is_file()
+            and p.suffix in {".md", ".py", ".txt"}
+            and "Nota del método" in p.read_text(encoding="utf-8", errors="replace")
+        ]
+        self.assertEqual(
+            con_nota,
+            [],
+            "la nota ya tiene fuente en case_studies: reescribir la derivacion de "
+            "la cadena en vez de mantener una constante sin autor",
+        )
+
     def test_el_pre_registro_identifica_el_repo_por_commit_y_el_articulo_por_tamano(self) -> None:
         """`14 824 B` no es ninguna magnitud de ningun cuerpo medible, en ninguna unidad.
 

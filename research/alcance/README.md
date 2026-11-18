@@ -107,6 +107,43 @@ el editorial por tamaño; la misma regla, aplicada a medias.
 las dos mitades, de modo que ni el borrador ni el pre-registro pueden moverse sin
 pasar por ahí.
 
+### La nota tiene procedencia conocida y fuente ausente
+
+El tercer paso de la cadena es el único que **no** sale de este repo. Medido a mano
+el 18-11-2026 sobre `platino-labs`:
+
+```
+git grep -F "Nota del método"          → 0 coincidencias (todo el árbol rastreado)
+git grep -l "indice-rc.vercel.app"     → 2 archivos · 5 ocurrencias
+git grep -il "devto|dev.to" -- '*.py'  → tools/variantes_red.py, que LIMPIA
+                                          (quita comentarios HTML y front matter)
+                                          y no anexa ningún pie
+```
+
+Es decir: **los dos artefactos que la nota enlaza sí están declarados** — la raíz
+`indice-rc.vercel.app` y `/simulador.html`, publicados y medidos el 12 y 13-11-2026
+en el `BITACORA/bloque-520-escaparate-indice-rc.md` del otro árbol — pero **el bloque
+pegado no existe en ningún archivo versionado de ninguno de los dos repos**. La
+sustancia de la genealogía cuadra; el mecanismo no, y no se anota como si hubiera
+sido medido.
+
+Es la tercera instancia de una misma clase: **lo que llega al público no es el
+objeto versionado.** El `14 824 B` de arriba no es ningún cuerpo; la «corrección» de
+las 20:05 no escribió un segundo borrador; y el cuerpo vivo arrastra 276 caracteres
+que ningún archivo produjo. En los tres casos la diferencia es real y su fuente es
+ausente.
+
+Por eso la frontera no se queda en prosa:
+`test_la_nota_tiene_procedencia_conocida_y_fuente_ausente` fija que el borrador **no**
+contiene la nota y que ningún archivo de `case_studies/` la publica. Medido: pegar el
+bloque en el borrador mata ese aserto con `'Nota del método' unexpectedly found`. Si
+mañana alguien la pega, el vivo deja de ser `normalizado + nota` y el test lo dice
+antes que la lectura del jueves.
+
+**Frontera declarada:** el hecho es cruzar-repos, así que no tiene lector automático
+—este repo no puede leer el árbol de `platino-labs` en su CI—. Se re-mide con los tres
+comandos de arriba, igual que la URL del `bloque-520` se re-mide con `curl -sI`.
+
 ## Los cuatro estados
 
 | estado | significado | se arregla con |
