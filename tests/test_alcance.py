@@ -51,6 +51,32 @@ def _filas() -> list[dict]:
         return list(csv.DictReader(archivo, delimiter="\t"))
 
 
+def _vigente(filas: list[dict], pieza: str) -> dict | None:
+    """La fila mas reciente de una pieza. `None` si la pieza no aparece."""
+    de_la_pieza = [f for f in filas if f["pieza"] == pieza]
+    if not de_la_pieza:
+        return None
+    return max(de_la_pieza, key=lambda f: f["fecha_hora"])
+
+
+def _identidades(filas: list[dict], pieza: str) -> list[str]:
+    """Huellas de una pieza en orden, colapsando solo las repeticiones seguidas.
+
+    Colapsar de mas borraria el caso peligroso: una pieza que vuelve a una
+    identidad vieja (A -> B -> A) cambio dos veces, y una deduplicacion global
+    la dejaria identica a dos lecturas de A. El conjunto de estados no ve la
+    diferencia; esta lista si.
+    """
+    huellas: list[str] = []
+    ordenadas = sorted(
+        (f for f in filas if f["pieza"] == pieza), key=lambda f: f["fecha_hora"]
+    )
+    for fila in ordenadas:
+        if not huellas or huellas[-1] != fila["huella"]:
+            huellas.append(fila["huella"])
+    return huellas
+
+
 class TestAlcance(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
@@ -205,13 +231,82 @@ class TestAlcance(unittest.TestCase):
         self.assertEqual(huerfanas[0]["origen"], "divergente")
 
     def test_la_transicion_queda_anexada(self) -> None:
-        """19:56 huerfano, 20:05 alcanzable: la correccion es una fila nueva."""
-        filas = [
-            f for f in _filas() if f["pieza"] in ("devto/5059635", "devto/5059635#render")
-        ]
+        """19:56 huerfano, 20:05 alcanzable: la correccion es una fila nueva.
+
+        Y la pieza VIGENTE es alcanzable. Comparar el CONJUNTO de estados no lo
+        dice: `{SOLO_TEXTO, ENLACE}` sigue siendo cierto si alguien vuelve a
+        romper la puerta y anexa la fila. Lo que decide el 19-N es la ultima.
+        """
+        piezas = ("devto/5059635", "devto/5059635#render")
+        filas = [f for f in _filas() if f["pieza"] in piezas]
         self.assertEqual({f["estado"] for f in filas}, {"SOLO_TEXTO", "ENLACE"})
         fechas = [f["fecha_hora"] for f in filas]
         self.assertEqual(fechas, sorted(fechas), "la tabla dejo de estar ordenada por tiempo")
+        for pieza in piezas:
+            with self.subTest(pieza=pieza):
+                vigente = _vigente(filas, pieza)
+                self.assertIsNotNone(vigente, "la pieza %s desaparecio de la tabla" % pieza)
+                self.assertEqual(
+                    vigente["estado"], "ENLACE", "la puerta de %s esta cerrada AHORA" % pieza
+                )
+                self.assertEqual(vigente["veredicto"], "ALCANZABLE", pieza)
+
+    def test_cada_identidad_del_sujeto_esta_declarada(self) -> None:
+        """Una huella nueva del articulo vivo no es ruido: es un cambio de sujeto.
+
+        La ventana del 19-N mide un objeto. Si su cuerpo cambia a mitad de
+        ventana, el veredicto se lee sobre un objeto distinto del pre-registrado.
+        Medido 2026-11-18T04:38Z: el cuerpo vivo paso de `868e951fcee2` a
+        `e5cc6b0c797b` porque se anexo una «Nota del metodo» que enlaza
+        indice-rc.vercel.app — +291 B y 2 ocurrencias que el borrador del repo no
+        tiene. `origen: sin_divergencia` no lo vio: esa columna compara el
+        veredicto (¿hay puerta?), no el texto (¿es el mismo cuerpo?).
+
+        Esta lista es CERRADA. Agregar una huella obliga a escribir aqui por que,
+        y ese es el unico acto que convierte un cambio silencioso en decision.
+        """
+        declaradas = {
+            "devto/5059635": [
+                "287e6b023274",  # 19:56 solo texto: code_span, sin puerta
+                "868e951fcee2",  # 20:05 correccion: el repositorio pasa a enlace
+                "e5cc6b0c797b",  # 04:38 bloque anexado en dev.to, fuera de este repo
+            ],
+            "devto/5059635#render": [
+                "a1ad5a7718f1",  # 20:05 render de la correccion
+                "5b6174d16177",  # 04:39 render del bloque anexado
+            ],
+        }
+        filas = _filas()
+        for pieza, esperadas in declaradas.items():
+            with self.subTest(pieza=pieza):
+                self.assertEqual(
+                    _identidades(filas, pieza),
+                    esperadas,
+                    "el cuerpo de %s cambio y nadie lo declaro" % pieza,
+                )
+
+    def test_el_lector_de_identidades_colapsa_solo_lo_repetido_seguido(self) -> None:
+        """Una vuelta a la identidad vieja (A -> B -> A) es un cambio, no una lectura."""
+
+        def tabla(*huellas: str) -> list[dict]:
+            return [
+                {"pieza": "p", "huella": h, "fecha_hora": "2026-11-17T20:%02d:00Z" % i}
+                for i, h in enumerate(huellas)
+            ]
+
+        casos = {
+            ("A",): ["A"],
+            ("A", "A", "B"): ["A", "B"],
+            ("A", "B", "A"): ["A", "B", "A"],
+            ("A", "B", "A", "A"): ["A", "B", "A"],
+            ("A", "A", "B", "B", "C"): ["A", "B", "C"],
+        }
+        for huellas, esperado in casos.items():
+            with self.subTest(huellas=huellas):
+                self.assertEqual(_identidades(tabla(*huellas), "p"), esperado)
+        self.assertEqual(_identidades(tabla("A"), "otra"), [], "una pieza ausente no es una identidad")
+        self.assertIsNone(_vigente(tabla("A"), "otra"))
+        self.assertEqual(_vigente(tabla("A", "B"), "p")["huella"], "B")
 
     def test_el_render_es_un_lector_no_un_buscador(self) -> None:
         """Buscar `href=` en el HTML crudo da falso verde: dentro de <code> tambien aparece."""

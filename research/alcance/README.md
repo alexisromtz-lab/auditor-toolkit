@@ -47,6 +47,37 @@ en 9 bytes (`ab0eff5a1ab9` → `868e951fcee2`). **La copia no es el objeto**: po
 lo que se publica en la tabla es la huella del texto *leído*, y por eso el veredicto
 se toma del render cuando se pide `--render`.
 
+## La huella identifica el cuerpo; nadie la comparaba
+
+Una fila mide una pieza en un momento. La columna `huella` es la identidad de ese
+cuerpo, y hasta el 18-Nov-2026 **ninguna prueba la comparaba contra el sujeto
+declarado en el pre-registro**. El único lector de la transición miraba el
+*conjunto* de estados —`{SOLO_TEXTO, ENLACE}`—, que sigue siendo cierto si la
+puerta vuelve a cerrarse y se anexa la fila.
+
+Medido el 18-Nov-2026T04:38Z, nueve horas después de sellar la ventana del 19-N:
+
+| cuerpo | bytes | huella | `indice-rc.vercel.app` |
+|---|---|---|---|
+| borrador en el repo | 15 085 | `ab0eff5a1ab9` | 0 |
+| `devto/5059635` vivo | 15 376 | `e5cc6b0c797b` | 2 |
+
+El cuerpo vivo había cambiado desde `868e951fcee2` (20:05Z): se anexó una «Nota
+del método» con dos enlaces a `indice-rc.vercel.app`, +291 B que el borrador no
+tiene. La fila dice `origen: sin_divergencia` y **no miente**: esa columna compara
+el veredicto —¿hay puerta?—, no el texto. Un nombre que invita a leer «mismo
+cuerpo» cuando significa «misma puerta».
+
+Dos lectores cierran eso, y los dos se probaron con la mutación que los falsa:
+
+- `test_cada_identidad_del_sujeto_esta_declarada` — la historia de huellas de la
+  pieza viva es una lista **cerrada**. Una huella nueva obliga a escribir ahí por
+  qué: un cambio silencioso del sujeto se vuelve una decisión con autor.
+- `test_la_transicion_queda_anexada` — la fila **vigente** debe ser `ENLACE`.
+  Medido: con una fila `SOLO_TEXTO` anexada, la aserción de conjunto seguía
+  pasando y la de vigente cayó nombrando `la puerta de devto/5059635 esta cerrada
+  AHORA`.
+
 ## Los cuatro estados
 
 | estado | significado | se arregla con |

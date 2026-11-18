@@ -8,3 +8,5 @@ fecha_hora	pieza	huella	objeto	estado	detalle	veredicto	origen
 2026-11-17T20:29:02Z	zenodo/24323318	bdd5b6455029	https://github.com/alexisromtz-lab/auditor-toolkit	SOLO_TEXTO	mencion	SIN_ALCANCE	sin_origen
 2026-11-17T20:29:41Z	gh:alexisromtz-lab/auditor-toolkit@v0.2.0	795886a32837	https://github.com/alexisromtz-lab/auditor-toolkit	ENLACE	markdown	ALCANZABLE	sin_origen
 2026-11-17T20:29:41Z	gh:alexisromtz-lab/auditor-toolkit@v0.2.0	795886a32837	https://doi.org/10.5281/zenodo.24323318	ENLACE	markdown	ALCANZABLE	sin_origen
+2026-11-18T04:38:38Z	devto/5059635	e5cc6b0c797b	https://github.com/alexisromtz-lab/auditor-toolkit	ENLACE	markdown	ALCANZABLE	sin_divergencia
+2026-11-18T04:39:00Z	devto/5059635#render	5b6174d16177	https://github.com/alexisromtz-lab/auditor-toolkit	ENLACE	html	ALCANZABLE	sin_divergencia
