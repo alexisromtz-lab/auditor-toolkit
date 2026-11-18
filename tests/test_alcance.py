@@ -10,6 +10,7 @@ HUERFANO, y una pieza ilegible es NO_MEDIDO, nunca HUERFANO.
 from __future__ import annotations
 
 import csv
+import hashlib
 import importlib.util
 import re
 import subprocess
@@ -22,6 +23,8 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 CARPETA = REPO_ROOT / "research" / "alcance"
 INSTRUMENTO = CARPETA / "instruments" / "medir_alcance.py"
 TSV = CARPETA / "data" / "ALCANCE.tsv"
+BORRADOR = REPO_ROOT / "case_studies" / "devto" / "encontre-2-bugs-reales-en-django-20261117.md"
+PRERREGISTRO = REPO_ROOT / "research" / "recepcion" / "PREDICCION_recepcion.txt"
 COLUMNAS = [
     "fecha_hora",
     "pieza",
@@ -75,6 +78,44 @@ def _identidades(filas: list[dict], pieza: str) -> list[str]:
         if not huellas or huellas[-1] != fila["huella"]:
             huellas.append(fila["huella"])
     return huellas
+
+
+def _sha256_12(texto: str) -> str:
+    return hashlib.sha256(texto.encode("utf-8")).hexdigest()[:12]
+
+
+def _normalizar_vallas(texto: str) -> str:
+    """Lo que la plataforma hace sola: una valla sin lengua pasa a `plaintext`.
+
+    Se alterna apertura y cierre para no confundir el cierre de un bloque
+    etiquetado con una apertura sin lengua. Medido 2026-11-18: el borrador
+    tiene UNA sola apertura sin lengua, y la plataforma normalizo esa.
+    """
+    salida = []
+    dentro = False
+    for linea in texto.split("\n"):
+        if linea.startswith("```"):
+            if dentro:
+                dentro = False
+                salida.append(linea)
+                continue
+            dentro = True
+            lengua = linea[3:].strip()
+            salida.append(linea if lengua else "```plaintext")
+            continue
+        salida.append(linea)
+    return "\n".join(salida)
+
+
+# El bloque que alguien pego en dev.to el 18-Nov a las 04:38Z, recuperado por
+# diferencia contra el vivo. No es una copia del articulo: es la medida del
+# delta, y por eso vive aqui y no en `case_studies/`.
+NOTA_DEL_METODO = (
+    "\n---\n\n**Nota del método:** los códigos de retorno que uso aquí están "
+    "indexados con su causa declarada y la huella que los sella en "
+    "https://indice-rc.vercel.app — y la compuerta que los emite se mueve a mano, "
+    "sin llamadas de red, en https://indice-rc.vercel.app/simulador.html\n"
+)
 
 
 class TestAlcance(unittest.TestCase):
@@ -307,6 +348,61 @@ class TestAlcance(unittest.TestCase):
         self.assertEqual(_identidades(tabla("A"), "otra"), [], "una pieza ausente no es una identidad")
         self.assertIsNone(_vigente(tabla("A"), "otra"))
         self.assertEqual(_vigente(tabla("A", "B"), "p")["huella"], "B")
+
+    def test_la_cadena_de_identidades_se_deriva_sin_red(self) -> None:
+        """Dos de las tres identidades del articulo son COMPUTADAS, no declaradas.
+
+        Medido 2026-11-18: el borrador del repo (`ab0eff5a1ab9`) normalizado por
+        la plataforma da exacta la huella de las 20:05 (`868e951fcee2`); y esa
+        mas el bloque anexado da exacta la del vivo (`e5cc6b0c797b`). Es decir:
+        la «correccion» de las 20:05 no escribio una segunda redaccion, escribio
+        el borrador tal cual. Sin esta derivacion, `868e951fcee2` era una
+        constante con la procedencia escrita en prosa — que es el defecto que
+        este mismo archivo caza en otros.
+        """
+        borrador = BORRADOR.read_text(encoding="utf-8")
+        self.assertEqual(_sha256_12(borrador), "ab0eff5a1ab9", "el borrador del repo cambio")
+        normalizado = _normalizar_vallas(borrador)
+        self.assertEqual(
+            _sha256_12(normalizado),
+            "868e951fcee2",
+            "la cadena dejo de derivarse: o cambio el borrador o cambio la normalizacion",
+        )
+        self.assertEqual(len(NOTA_DEL_METODO), 276, "el bloque anexado no mide lo medido")
+        self.assertEqual(len(NOTA_DEL_METODO.encode("utf-8")), 282)
+        self.assertEqual(
+            _sha256_12(normalizado + NOTA_DEL_METODO),
+            "e5cc6b0c797b",
+            "el cuerpo vivo ya no es normalizado + nota: hay una tercera mano",
+        )
+
+    def test_el_pre_registro_identifica_el_repo_por_commit_y_el_articulo_por_tamano(self) -> None:
+        """`14 824 B` no es ninguna magnitud de ningun cuerpo medible, en ninguna unidad.
+
+        Medido 2026-11-18 sobre las tres identidades: 14 806 / 14 815 / 15 091
+        caracteres y 15 085 / 15 094 / 15 376 bytes. Ninguna es 14 824. El unico
+        cuerpo que pudo medirlo es el de las 19:56, del que se guardo la huella
+        (`287e6b023274`) y NO el texto: un conteo de un cuerpo que ya no existe.
+        La linea siguiente del mismo bloque identifica el sujeto de software por
+        commit (`@ 98432e3`); el editorial, por tamano. Misma regla, a medias.
+        """
+        texto = PRERREGISTRO.read_text(encoding="utf-8")
+        self.assertIn(
+            "auditor-toolkit @ 98432e3", texto, "el sujeto de software perdio su commit"
+        )
+        self.assertIn("artículo 14 824 B", texto, "el terreno editorial cambio de cifra")
+        borrador = BORRADOR.read_text(encoding="utf-8")
+        normalizado = _normalizar_vallas(borrador)
+        estados = (borrador, normalizado, normalizado + NOTA_DEL_METODO)
+        magnitudes = sorted(
+            {len(e) for e in estados} | {len(e.encode("utf-8")) for e in estados}
+        )
+        self.assertEqual(magnitudes, [14806, 14815, 15085, 15091, 15094, 15376])
+        self.assertNotIn(
+            14824,
+            magnitudes,
+            "el terreno declarado se volvio medible: releer el pre-registro",
+        )
 
     def test_el_render_es_un_lector_no_un_buscador(self) -> None:
         """Buscar `href=` en el HTML crudo da falso verde: dentro de <code> tambien aparece."""

@@ -78,6 +78,35 @@ Dos lectores cierran eso, y los dos se probaron con la mutación que los falsa:
   pasando y la de vigente cayó nombrando `la puerta de devto/5059635 esta cerrada
   AHORA`.
 
+### La cadena se deriva; el terreno del pre-registro, no
+
+Las tres identidades del artículo no son tres constantes con la procedencia escrita
+en prosa: **dos se derivan del repo, sin red**.
+
+| paso | qué es | ch | B | huella |
+|---|---|---|---|---|
+| borrador en el repo | el texto versionado | 14 806 | 15 085 | `ab0eff5a1ab9` |
+| + normalización de la plataforma | una valla sin lengua se etiqueta `plaintext` | 14 815 | 15 094 | `868e951fcee2` |
+| + «Nota del método» (276 ch / 282 B) | el bloque pegado el 18-N 04:38Z | 15 091 | 15 376 | `e5cc6b0c797b` |
+
+La consecuencia incómoda: **la «corrección» de las 20:05 no escribió una segunda
+redacción.** Su cuerpo es el borrador del repo más lo que la plataforma hace sola,
+byte por byte. `test_la_cadena_de_identidades_se_deriva_sin_red` calcula los dos
+últimos pasos. Medido: vaciar la normalización rompe la derivación en el aserto de
+la huella, y mover un carácter de la nota la rompe en el de la longitud — cada
+mutante muere en el aserto que le toca, no en un traceback.
+
+Y el hueco que ninguna derivación tapa: el pre-registro declara su terreno como
+`artículo 14 824 B`. **`14 824` no es ninguna magnitud de ningún cuerpo medible, en
+ninguna unidad** — 14 806 / 14 815 / 15 091 caracteres; 15 085 / 15 094 / 15 376
+bytes. El único cuerpo que pudo medirlo es el de las 19:56, del que se guardó la
+huella (`287e6b023274`) y **no el texto**: un conteo de un cuerpo que ya no existe.
+En el mismo bloque, el sujeto de software se identifica por commit (`@ 98432e3`) y
+el editorial por tamaño; la misma regla, aplicada a medias.
+`test_el_pre_registro_identifica_el_repo_por_commit_y_el_articulo_por_tamano` fija
+las dos mitades, de modo que ni el borrador ni el pre-registro pueden moverse sin
+pasar por ahí.
+
 ## Los cuatro estados
 
 | estado | significado | se arregla con |
