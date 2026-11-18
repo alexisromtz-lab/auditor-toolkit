@@ -57,13 +57,20 @@ class TestRecepcion(unittest.TestCase):
             timeout=120,
         )
         self.assertEqual(proceso.returncode, 0, proceso.stdout + proceso.stderr)
-        # El conteo se lee, no se memoriza: un literal aqui se queda quieto
-        # mientras los canarios crecen (medido 17-Nov-2026: decia 34 y corrian 61).
+        # El conteo se lee, no se memoriza — pero el piso es el medido. Declaro
+        # `>= 61` mientras el instrumento corria 69 (medido 17-Nov-2026): ocho
+        # canarios podian morir en silencio, y varios de ellos son los que
+        # protegen la medicion del 19-N (`la ruta de vistas es la coleccion`,
+        # `vistas nulas son NO_MEDIDO`). Un canario muerto ahi vuelve ciega la
+        # ventana sin que nadie vea un rojo.
         coincidencia = re.search(r"SELF-TEST OK: (\d+)/(\d+)", proceso.stdout)
         self.assertIsNotNone(coincidencia, proceso.stdout)
         corridos, declarados = (int(g) for g in coincidencia.groups())
         self.assertEqual(corridos, declarados, "el self-test declara un total que no corrio")
-        self.assertGreaterEqual(corridos, 61, "canarios perdidos en el camino")
+        self.assertEqual(
+            corridos, 69,
+            "el instrumento mide %d canarios y este archivo declara 69: si "
+            "anadiste canarios, sube el 69; si no, se perdieron" % corridos)
 
     def test_llave_devto_ilegible_es_rc_20(self) -> None:
         # Un archivo que no se puede leer es un error de invocacion, no un objeto

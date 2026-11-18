@@ -19,9 +19,10 @@ hace en la frontera real (`urllib.request.urlopen`), no en la fachada
 que dejo pasar dos mutantes en `medir_recepcion.py` el 17-Nov-2026.
 
 LIMITE DECLARADO. Un corte de red no prueba que el veredicto sea el correcto
-para un paquete con la forma presente: eso lo prueban los nueve casos y los
-mutantes del propio instrumento. Aqui solo se fija que la ausencia de red toma
-la forma `NO_MEDIDO` y nunca la forma de un cero o de un `VIVO_*`.
+para un paquete con la forma presente: eso lo prueban los nueve casos de forma
+y el mutante del `except`, que este archivo ejecuta en
+`LaMutacionDelCensoTests`. Aqui se fija que la ausencia de red toma la forma
+`NO_MEDIDO` y nunca la forma de un cero o de un `VIVO_*`.
 """
 from __future__ import annotations
 
@@ -29,6 +30,7 @@ import importlib.util
 import re
 import subprocess
 import sys
+import tempfile
 import unittest
 import urllib.error
 from pathlib import Path
@@ -76,14 +78,19 @@ class CensarFormaTests(unittest.TestCase):
             timeout=120,
         )
         self.assertEqual(proceso.returncode, 0, proceso.stdout + proceso.stderr)
-        # El conteo se lee, no se memoriza: un literal aqui se queda quieto
-        # mientras los casos crecen (medido 17-Nov-2026 en recepcion: decia 34
-        # y corrian 61).
+        # El numero es el medido, no un piso comodo: este archivo declaro `>= 9`
+        # el mismo dia que lo escribi, contra un instrumento que ya corria 10
+        # (medido 17-Nov-2026). Un piso que nace flojo no es un descuido de
+        # escritura: es la misma costumbre que en `test_alcance.py` dejo `>= 32`
+        # contra 84. Aqui se cierra en el acto.
         coincidencia = re.search(r"self-test: (\d+)/(\d+)", proceso.stdout)
         self.assertIsNotNone(coincidencia, proceso.stdout)
         aprobadas, totales = (int(g) for g in coincidencia.groups())
         self.assertEqual(aprobadas, totales, "un caso del self-test no paso")
-        self.assertGreaterEqual(totales, 9, "se perdieron casos del self-test")
+        self.assertEqual(
+            totales, 10,
+            "el instrumento mide %d casos y este archivo declara 10: si "
+            "anadiste un caso, sube el 10; si no, se perdieron" % totales)
 
     def test_red_caida_no_fabrica_un_cero(self) -> None:
         """Un corte de red es NO_MEDIDO: nunca un paquete inerte ni un cero."""
@@ -111,6 +118,51 @@ class CensarFormaTests(unittest.TestCase):
         with mock.patch("urllib.request.urlopen", side_effect=urllib.error.URLError("x")):
             with self.assertRaises(urllib.error.URLError):
                 self.m.traer("https://pypi.org/pypi/x/json")
+
+
+class LaMutacionDelCensoTests(unittest.TestCase):
+    """El canario no basta con existir: hay que verlo matar al mutante.
+
+    El 17-Nov-2026 la mutacion se corrio a mano sobre una copia en `/tmp` —9/10,
+    `FALLA esperaba NO_MEDIDO`— y la copia se borro. Esa cifra vivia en el chat y
+    en ningun archivo: una medicion sin lector, la misma enfermedad que la
+    columna `lector` del censo. Aqui se reproduce sola, sobre una copia y con el
+    ancla comprobada antes de mutar: si el `except` cambia de forma, la prueba
+    enrojece en vez de pasar sin haber medido nada.
+
+    El mutante fabrica un veredicto (`VIVO_RAIZ`) a partir de una excepcion: es
+    la direccion peligrosa, la misma que `or 0` en recepcion y `or {}` en
+    alcance. Un instrumento con ese `except` diria "este paquete no tiene
+    ciclos" sobre un paquete que nunca llego a mirar.
+    """
+
+    ANCLA = 'fila["detalle"] = "%s: %s" % (type(exc).__name__, str(exc)[:60])'
+    MUTANTE = 'fila.update(estado="VIVO_RAIZ", detalle="")'
+
+    def test_el_mutante_del_except_pierde_el_canario(self) -> None:
+        fuente = INSTRUMENTO.read_text(encoding="utf-8")
+        self.assertIn(self.ANCLA, fuente, "la mutacion no encuentra su ancla")
+        with tempfile.TemporaryDirectory() as tmp:
+            copia = Path(tmp) / INSTRUMENTO.name
+            copia.write_text(fuente.replace(self.ANCLA, self.MUTANTE, 1),
+                             encoding="utf-8")
+            proceso = subprocess.run(
+                [sys.executable, str(copia), "--self-test"],
+                capture_output=True,
+                text=True,
+                timeout=120,
+            )
+        self.assertNotEqual(
+            proceso.returncode, 0, "el mutante sobrevivio:\n" + proceso.stdout)
+        self.assertIn("FALLA esperaba NO_MEDIDO", proceso.stdout, proceso.stdout)
+        coincidencia = re.search(r"self-test: (\d+)/(\d+)", proceso.stdout)
+        self.assertIsNotNone(coincidencia, proceso.stdout)
+        aprobadas, totales = (int(g) for g in coincidencia.groups())
+        self.assertLess(aprobadas, totales, "el mutante no mato ningun caso")
+
+    def test_el_instrumento_del_repositorio_no_esta_mutado(self) -> None:
+        """Control del control: la mutacion se mide sobre una copia."""
+        self.assertNotIn(self.MUTANTE, INSTRUMENTO.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

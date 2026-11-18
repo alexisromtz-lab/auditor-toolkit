@@ -64,13 +64,20 @@ class TestAlcance(unittest.TestCase):
             timeout=120,
         )
         self.assertEqual(proceso.returncode, 0, proceso.stdout + proceso.stderr)
-        # La forma, no el numero: una regla nueva no puede romper esta prueba,
-        # pero perder una vieja si. Un literal 32/32 se desactualiza en silencio.
+        # El numero es el medido, no un piso comodo. Este archivo declaro `>= 32`
+        # mientras el instrumento corria 84 (medido 17-Nov-2026): 52 de 84
+        # canarios podian desaparecer y la prueba seguia verde. La igualdad
+        # exacta invierte el coste: anadir un canario obliga a subir el numero
+        # —un acto barato y visible— y borrar uno obliga a confesarlo, que es
+        # justo lo que un piso flojo dejaba de cobrar.
         coincidencia = re.search(r"SELF-TEST OK: (\d+)/(\d+)", proceso.stdout)
         self.assertIsNotNone(coincidencia, proceso.stdout)
         aprobadas, totales = (int(grupo) for grupo in coincidencia.groups())
         self.assertEqual(aprobadas, totales, "una regla del self-test no paso")
-        self.assertGreaterEqual(totales, 32, "se perdieron reglas del self-test")
+        self.assertEqual(
+            totales, 84,
+            "el instrumento mide %d canarios y este archivo declara 84: si "
+            "anadiste reglas, sube el 84; si no, se perdieron" % totales)
 
     def test_tsv_tiene_una_sola_cabecera(self) -> None:
         texto = TSV.read_text(encoding="utf-8")
