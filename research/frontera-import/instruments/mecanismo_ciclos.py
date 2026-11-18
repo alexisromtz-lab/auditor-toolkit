@@ -298,13 +298,18 @@ def analizar(modulos, componente, nombres, paquetes, dep=None) -> dict:
 # --------------------------------------------------------------------------
 # control positivo
 # --------------------------------------------------------------------------
+# Las fuentes del control viven aqui y no en `control_orden/p/`: esa ruta no
+# estaba en git ni la generaba nadie, y el falsador es el SCC, no el `open()`.
+CONTROL_ORDEN = {
+    "p": "",
+    "p.a": "from p.b import B\n\nclass A:\n    pass\n",
+    "p.b": "from p.a import A\n\nclass B:\n    pass\n",
+}
+
+
 def control() -> tuple:
     """El ciclo de manual: a lee B de b, b lee A de a, ninguno ligado antes."""
-    base = os.path.join(os.path.dirname(os.path.abspath(__file__)), "control_orden", "p")
-    modulos = {}
-    for f in ("__init__.py", "a.py", "b.py"):
-        with open(os.path.join(base, f), encoding="utf-8") as fh:
-            modulos["p" if f == "__init__.py" else "p." + f[:-3]] = fh.read()
+    modulos = dict(CONTROL_ORDEN)
     nombres, paquetes, grafo = es.grafo_de(modulos)
     comps = cf.sccs(grafo)
     if not comps:

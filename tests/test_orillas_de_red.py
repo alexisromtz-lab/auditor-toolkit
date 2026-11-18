@@ -37,11 +37,14 @@ sabe medir es el mismo falso verde que persigue.
 
 Limites declarados, medidos hoy y **no** arreglados aqui:
 
-  - `escrutar_instalado.py` y `mecanismo_ciclos.py` exponen `--self-test` y no
-    corren en arbol limpio: el primero exige un `<script>/venv/`, el segundo un
-    `<script>/control_orden/`, y ninguno de los dos esta en git ni lo genera
-    nadie. Se les debe un ejecutor y llevan deuda fechada en `DEUDAS_LECTOR`;
-    darselo hoy pondria el CI rojo por una ruta ausente, no por un defecto.
+  - `escrutar_instalado.py` y `mecanismo_ciclos.py` exponian `--self-test` y no
+    corrian en arbol limpio: el primero exigia un `<script>/venv/`, el segundo un
+    `<script>/control_orden/`, y ninguno de los dos estaba en git. Deuda pagada
+    el 18-Nov-2026 por la ruta contraria: cada instrumento fabrica su fixture
+    (un `venv` symlinkado al interprete que corre, tres fuentes en memoria) y
+    `test_self_tests_de_frontera.py` los ejecuta. `DEUDAS_LECTOR` queda vacio y
+    el mecanismo sigue vivo: un instrumento nuevo sin lector y sin fecha vuelve
+    a enrojecer `test_ningun_self_test_sin_ejecutor`.
   - `corta` no prueba que la asercion sea la correcta, solo que hay una
     sustitucion. Que `medir_alcance.py` corte `urlopen` **y ademas** afirme el
     defecto exacto lo prueba su propia mutacion, no este archivo.
@@ -93,20 +96,7 @@ DEUDAS = {
 
 # Deudas del otro eje: instrumentos que exponen `--self-test` y no tienen quien
 # lo ejecute. Una deuda aqui es un verde que hoy es prosa, con fecha de cobro.
-DEUDAS_LECTOR = {
-    "research/frontera-import/instruments/escrutar_instalado.py": {
-        "motivo": ("su self-test exige `<script>/venv/`, que no esta en git ni "
-                   "lo genera nadie: un ejecutor hoy enrojece el CI por una "
-                   "ruta ausente y no por un defecto del instrumento"),
-        "hasta": datetime.date(2026, 11, 21),
-    },
-    "research/frontera-import/instruments/mecanismo_ciclos.py": {
-        "motivo": ("su self-test exige `<script>/control_orden/p/`, igual de no "
-                   "versionado; el unico test que lo abre lo hace con "
-                   "`read_text()` para leer su docstring, que es mencion"),
-        "hasta": datetime.date(2026, 11, 21),
-    },
-}
+DEUDAS_LECTOR: dict[str, dict] = {}
 
 
 def _punteado(nodo: ast.AST) -> str | None:

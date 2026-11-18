@@ -145,7 +145,11 @@ def self_test() -> int:
         nombres, paquetes, grafo = grafo_de(modulos)
         componentes = cf.sccs(grafo)
         caso("el ciclo de manual forma un SCC>=2", len(componentes) == 1 and len(componentes[0]) == 2)
-        venv = os.path.join(os.path.dirname(os.path.abspath(__file__)), "venv")
+        # El brazo solo necesita un interprete que importe, no site-packages: el
+        # `venv` se fabrica aqui para que `--self-test` corra en arbol limpio.
+        venv = os.path.join(tmp, "venv")
+        os.makedirs(os.path.join(venv, "bin"))
+        os.symlink(sys.executable, os.path.join(venv, "bin", "python"))
         ok, motivo, k = importar(venv, "p.a", tmp)
         caso("el ejecutor ve la ruptura de orden (causa=%s)" % k, (not ok) and k == "ORDEN")
         etiqueta = cf.clasificar(modulos, "p")[0]
