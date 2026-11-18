@@ -593,6 +593,32 @@ def self_test() -> int:
           "p.sub.features": b"from .base import W\nclass W: pass\n"},
          "p", "VIVO_HOJA")
 
+    # --- la orilla de red: un corte no fabrica un cero ----------------------
+    # Sin red, censar() tiene que decir NO_MEDIDO. Si devolviera modulos=0 con
+    # un estado de veredicto, el censo afirmaria "este paquete no tiene ciclos"
+    # sobre un paquete que nunca llego a mirar. La sustitucion se hace sobre
+    # urlopen, que es el cuerpo; sustituir la fachada json_pypi dejaria la capa
+    # de red sin ejercitar y el canario pasaria sin haber tocado la frontera.
+    original = urllib.request.urlopen
+
+    def caido(*_a, **_k):
+        raise OSError("sin red")
+
+    urllib.request.urlopen = caido
+    try:
+        fila = censar("paquete-de-prueba")
+    finally:
+        urllib.request.urlopen = original
+    casos += 1
+    ok = (fila["estado"] == "NO_MEDIDO" and fila["modulos"] == 0
+          and fila["aristas"] == 0 and bool(fila["detalle"]))
+    print("  %-56s %-10s %s"
+          % ("red caida: NO_MEDIDO, cero fabricado no",
+             fila["estado"], "OK" if ok else "FALLA esperaba NO_MEDIDO"))
+    if not ok:
+        fallos += 1
+        print("      fila:", fila)
+
     print("self-test: %d/%d" % (casos - fallos, casos))
     return 1 if fallos else 0
 
