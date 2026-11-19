@@ -473,3 +473,75 @@ ENMIENDA 7 — 2026-11-18T15:28Z — P2 SE CUMPLIO, Y NO FUE UN ACTO PROPIO
   articulo vivo 5059635 quedan intactos. Descargar el zip sigue PROHIBIDO hasta
   despues del veredicto: verificarlo seria forjar la cifra que este bloque
   acaba de sellar.
+
+8CORTE. 2026-11-19T19:25Z — LAS TRES COORDENADAS SON LAS DEL 17-NOV
+
+  Corte tomado a las 19:25:00Z, ventana abierta a las 19:24:53Z, con el sensor
+  intacto y sin `--tsv`: la corrida no escribio en ningun repositorio. La llave
+  dev.to se leyo de ~/primer/.env.local y parseo (24 caracteres, prefijo cTkx),
+  asi que P4 es una medicion y no un NO_MEDIDO: la rama que sale la dicta el
+  dato, no la degradacion del instrumento.
+
+    vistas_pagina_unicas ............ 2      umbral >= 15    NO CUMPLIDA
+    referrers_externos .............. 0      umbral >= 1     NO CUMPLIDA
+    vistas_pagina ................... 16     umbral >= 50    NO CUMPLIDA
+    descargas_zip de v0.2.0 ......... 1      umbral >= 1     CUMPLIDA
+
+  RAMA C: vistas_pagina_unicas = 2 < 15. No hay poblacion. El acto es medir el
+  canal, no escribir mas ni empaquetar mas.
+
+8A. LA PREDICCION PRE-REGISTRADA ACERTO LAS CUATRO COORDENADAS
+
+  Declarada a las 19:03Z, veintiun minutos antes de que el reloj abriera: rama
+  C; P1 = 2 +-1; P3 = 0; P4 en [16, 49] con cota_error 100 %; P2 cumplida. Las
+  cuatro se cumplieron.
+
+  Una prediccion que se publica solo cuando acierta no es una prediccion. Esta
+  se escribio antes y se sostiene despues, y lo que vale no es el acierto: es
+  que el falsador —rama A o B, P3 >= 1, P4 >= 50— estaba nombrado de antemano.
+
+8B. LO QUE ESTE CORTE MIDE DE VERDAD: CUARENTA Y OCHO HORAS DE CERO
+
+  El corte anterior (17-Nov) midio 2 / 0 / 16. Este corte mide 2 / 0 / 16. Los
+  tres numeros son identicos cuarenta y ocho horas despues.
+
+  Eso no se lee como «sigue todo igual» ni como «nadie nos ha leido nunca».
+  `vistas_pagina_unicas` y `vistas_pagina` son una ventana movil de catorce
+  dias: un valor constante significa flujo neto cero — las llegadas nuevas
+  igualan a las vistas que caducan al decimoquinto dia —, no cero llegadas
+  historicas. Lo unico que el dato sostiene es que en cuarenta y ocho horas el
+  repositorio no gano ningun evento nuevo visible, o gano exactamente los que
+  perdio. Las dos lecturas son compatibles con la cifra y el instrumento no las
+  separa: NO_MEDIDO.
+
+8C. LA PUERTA EXTERNA: CERO, Y ESO SI ES UN CERO
+
+  `referrers_externos` no es un agregado sobre ventana movil: es el conteo de
+  referrers. Cero referrers externos en catorce dias significa que ninguna
+  superficie ajena enlazo al repositorio. La unica visita atribuida viene de
+  github.com, que es navegacion interna y no una puerta; la convencion lo
+  declaro el 17-Nov y este corte lo confirma.
+
+  Limite declarado: `--canal` mide EL REPOSITORIO, no el articulo. Las lecturas
+  del articulo 5059635 viven en dev.to y este sensor no las lee. Escribir «el
+  articulo no tuvo lectores» con este dato seria cambiar de sujeto a mitad de la
+  frase — la misma falta que 8B evita en la direccion contraria.
+
+8D. LA VISITA Y LAS VISTAS NO SE RECONCILIAN, Y NO SE EXPLICA
+
+  `--canal` publica dos visitas en catorce dias: una a la raiz del repositorio y
+  una a /blob/main/cas... `--veredicto` publica dieciseis vistas de pagina.
+  Dieciseis entre dos unicos da ocho vistas por visitante.
+
+  Un lector humano que abre ocho paginas de un repositorio sin ningun referrer
+  externo se parece demasiado a nosotros mismos mirando nuestro propio trabajo,
+  y el instrumento no distingue las dos cosas. La diferencia 16 / 2 no la
+  explica ninguno de los dos comandos: queda NO_MEDIDO y no se suaviza.
+
+8E. NADA DE ESTO MUEVE UN UMBRAL NI UNA RAMA
+
+  Los cuatro umbrales valian lo mismo antes de este bloque y siguen valiendo lo
+  mismo: el bloque no renegocia, registra un corte, la prediccion que lo
+  precede y lo que el corte NO alcanza a decir. El sensor, el articulo vivo
+  5059635 y la ventana quedan intactos, y durante el acto no se escribio en
+  ninguno de los dos repositorios.
