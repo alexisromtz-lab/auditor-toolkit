@@ -545,3 +545,54 @@ ENMIENDA 7 — 2026-11-18T15:28Z — P2 SE CUMPLIO, Y NO FUE UN ACTO PROPIO
   precede y lo que el corte NO alcanza a decir. El sensor, el articulo vivo
   5059635 y la ventana quedan intactos, y durante el acto no se escribio en
   ninguno de los dos repositorios.
+
+8F. CORRECCION DEL PROPIO BLOQUE 8: EL 16 NO ES DEL REPOSITORIO
+
+  Escrito y commiteado el mismo dia, minutos despues de 8E, al leer el codigo
+  del sensor en vez de la etiqueta que imprime. El bloque 8 se conserva: el
+  error tambien es dato, y borrarlo seria perder la unica evidencia de como se
+  produjo.
+
+  `medir_recepcion.py:594` no deja lugar a lectura:
+
+      p4 = _valor_superficie(filas, "devto", "vistas_pagina")
+
+  y `:495` construye esa fila bajo la superficie `devto`. Los tres umbrales no
+  miden el mismo sujeto ni la misma ventana:
+
+      P1  github  vistas_pagina_unicas   repositorio  14 dias moviles  umbral 15
+      P3  github  referrers externos     repositorio  14 dias moviles  umbral  1
+      P4  devto   vistas_pagina          articulo     lifetime         umbral 50
+
+  Queda sin efecto, por falso, lo que 8B, 8C y 8D afirman:
+
+    - 8C decia que «este sensor no lee el articulo». Falso: P4 ES el articulo.
+    - 8D comparaba 16 vistas con 2 visitas y las declaraba irreconciliables.
+      No hay nada que reconciliar: son dos sujetos distintos. La division
+      «8 vistas por visitante» no mide nada y se retira.
+    - 8B agrupaba las tres cifras como un solo cero. P1 y P3 son ventanas
+      moviles de catorce dias sobre el repositorio; P4 es un acumulado de por
+      vida sobre el articulo. Un acumulado constante no es flujo neto cero: es
+      cero eventos nuevos entre dos cortes.
+
+  Lo que el corte mide, con su sujeto al lado:
+
+    el articulo ...... 16 lecturas de por vida en dev.to. Presencia externa
+                       NO NULA, y en superficie ajena.
+    el repositorio ... 2 unicos en catorce dias.
+    la puerta ........ 0 referrers externos: dieciseis lecturas del articulo
+                       no produjeron UNA sola visita atribuida al repositorio.
+
+  Ese ultimo renglon es el hallazgo, y no dice «nadie lee». Dice que hay
+  dieciseis lectores y ningun camino medido del articulo al artefacto: es un
+  problema de conversion, no de audiencia. Tambien descarta la lectura
+  comoda contraria —que el trabajo no interesa— porque la superficie externa
+  si respondio.
+
+  Limite declarado: las 16 lecturas pueden incluir las nuestras, y dev.to no
+  publica el desglose por lector. QUIEN leyo queda NO_MEDIDO; que hubo dieciseis
+  lecturas, no.
+
+  La prediccion de 8A no se toca: las cuatro coordenadas se midieron antes de
+  conocer esto y acertaron. Lo que fallo fue la historia que escribi encima del
+  dato, no el dato. Para eso el pre-registro se escribe antes.
