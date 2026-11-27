@@ -221,6 +221,21 @@
   const boton = document.getElementById('copiar');
   const aviso = document.getElementById('aviso');
 
+  // El canal viaja en la URL (`?s=li`), puesta por el encolador en cada variante.
+  // Solo se reescribe el asunto: el cuerpo se deja byte a byte, porque
+  // `URLSearchParams` recodifica `%20` como `+` y el correo lo mostraría crudo.
+  const CANAL_NOMBRE = {
+    li: 'LinkedIn', x: 'X', xh: 'X (hilo)', bs: 'Bluesky',
+    tb: 'Tumblr', fb: 'Facebook', hn: 'Hacker News', pin: 'Pinterest'
+  };
+  const canal = new URLSearchParams(location.search).get('s');
+  const nombreCanal = canal && CANAL_NOMBRE[canal];
+  if (nombreCanal) {
+    const enlace = document.querySelector('a[href^="mailto:"]');
+    const asunto = encodeURIComponent('Auditoría de CI — vía ' + nombreCanal);
+    if (enlace) enlace.href = enlace.href.replace(/([?&]subject=)[^&]*/, '$1' + asunto);
+  }
+
   async function copiar() {
     try {
       await navigator.clipboard.writeText(direccion);
