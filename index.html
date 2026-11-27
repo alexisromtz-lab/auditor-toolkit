@@ -44,6 +44,9 @@
   .pieza h2 { font-size: 1.02rem; margin: 0 0 .3rem; font-weight: 600; }
   .pieza p { margin: 0; color: var(--tenue); font-size: .9rem; }
   .pieza .flecha { float: right; color: var(--acento); }
+  .pieza.oferta { border-color: var(--acento); background: #0f1d24; }
+  .pieza.oferta p { color: var(--texto); opacity: .85; }
+  .pieza.oferta .precio { color: var(--acento); font-weight: 600; }
   .regla {
     margin-top: 2.25rem;
     padding-top: 1.1rem;
@@ -63,6 +66,14 @@
     Each piece is an engine with a frozen answer key and the falsifier that proves the page did not drift from it.<br>
     Cada pieza es un motor con su banco de respuestas congelado y el falsificador que prueba que la página no se desvió.
   </p>
+
+  <a class="pieza oferta" href="oferta.html">
+    <span class="flecha">→</span>
+    <h2>Auditoría forense de CI — precio publicado</h2>
+    <p>¿Tu pipeline se pone verde sin haber probado nada? Reviso el fail-open, señalo la línea que lo
+       permite y entrego el comando que lo reproduce. Tres tramos cerrados:
+       <span class="precio">USD 150 · 350 · 600</span>, y una fila gratis antes de pagar.</p>
+  </a>
 
   <a class="pieza" href="demo/clasificador-de-campos/">
     <span class="flecha">→</span>

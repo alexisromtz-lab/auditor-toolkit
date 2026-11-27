@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Auditoría forense de CI · precio publicado</title>
+<meta name="description" content="Auditoría de pipelines que se ponen verdes sin probar nada: GitHub Actions, GitLab CI, Jenkinsfile, Buildkite. Tres tramos cerrados en USD 150, 350 y 600.">
+<style>
+  :root {
+    --fondo: #0b0f14;
+    --panel: #131a22;
+    --panel-alto: #18212b;
+    --borde: #24303d;
+    --texto: #e6edf3;
+    --tenue: #8b9aab;
+    --acento: #39d0d8;
+    --aviso: #f0b429;
+    --verde: #3fb950;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 3rem 1.25rem 4rem;
+    background: var(--fondo);
+    color: var(--texto);
+    font: 16px/1.6 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 46rem; margin: 0 auto; }
+  a { color: var(--acento); }
+  h1 { font-size: 1.6rem; margin: 0 0 .35rem; letter-spacing: -.01em; }
+  h2 {
+    font-size: 1.02rem;
+    margin: 2.5rem 0 .75rem;
+    padding-bottom: .4rem;
+    border-bottom: 1px solid var(--borde);
+    font-weight: 600;
+  }
+  h3 { font-size: .95rem; margin: 0 0 .35rem; font-weight: 600; }
+  p { margin: 0 0 .85rem; }
+  .bajada { color: var(--tenue); margin: 0 0 .5rem; }
+  .en { color: var(--tenue); font-size: .85rem; margin: 0 0 2rem; }
+  ul { margin: 0 0 .85rem; padding-left: 1.15rem; }
+  li { margin-bottom: .5rem; }
+  li b { color: var(--texto); font-weight: 600; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9em; color: var(--texto); background: var(--panel-alto); padding: .1em .35em; border-radius: 4px; }
+
+  .tramos { display: grid; gap: .75rem; margin-bottom: .85rem; }
+  .tramo {
+    padding: 1.1rem 1.2rem;
+    background: var(--panel);
+    border: 1px solid var(--borde);
+    border-radius: 10px;
+  }
+  .tramo.destacado { border-color: var(--acento); }
+  .tramo .fila { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+  .tramo .precio { font: 600 1.15rem/1 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--acento); white-space: nowrap; }
+  .tramo p { margin: .45rem 0 0; color: var(--tenue); font-size: .9rem; }
+  .tramo .plazo { color: var(--tenue); font-size: .78rem; margin-top: .5rem; display: block; }
+
+  .prueba { padding-left: 0; list-style: none; }
+  .prueba li { padding: .6rem 0; border-bottom: 1px solid var(--borde); font-size: .92rem; }
+  .prueba li:last-child { border-bottom: 0; }
+  .prueba .donde { color: var(--tenue); font-size: .82rem; display: block; }
+
+  .contacto {
+    margin-top: 1rem;
+    padding: 1.35rem 1.4rem;
+    background: var(--panel-alto);
+    border: 1px solid var(--acento);
+    border-radius: 10px;
+  }
+  .botones { display: flex; flex-wrap: wrap; gap: .6rem; margin: 1rem 0 .75rem; }
+  .boton {
+    display: inline-block;
+    padding: .6rem 1rem;
+    border-radius: 8px;
+    border: 1px solid var(--acento);
+    background: var(--acento);
+    color: #08131a;
+    font: 600 .92rem/1 ui-sans-serif, system-ui, sans-serif;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .boton.secundario { background: transparent; color: var(--acento); }
+  .boton:hover { filter: brightness(1.08); }
+  .direccion {
+    font: .95rem/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: var(--texto);
+  }
+  .aviso-copia { color: var(--verde); font-size: .82rem; min-height: 1.2em; }
+
+  .regla {
+    margin-top: 2.5rem;
+    padding-top: 1.1rem;
+    border-top: 1px solid var(--borde);
+    color: var(--tenue);
+    font-size: .82rem;
+  }
+  .regla strong { color: var(--aviso); font-weight: 600; }
+  .volver { display: inline-block; margin-bottom: 1.5rem; font-size: .85rem; text-decoration: none; }
+</style>
+</head>
+<body>
+<main>
+  <a class="volver" href="./">← demos</a>
+
+  <h1>Auditoría forense de CI: el verde que no prueba nada</h1>
+  <p class="bajada">
+    Un pipeline puede ponerse verde sin haber ejecutado la prueba que dice ejecutar. Lo audito,
+    señalo la línea exacta que lo permite y entrego el comando que lo reproduce en tu propio árbol.
+  </p>
+  <p class="en">Forensic CI audit: I find the line where your pipeline goes green without running its tests, and prove it runs in your repo.</p>
+
+  <h2>Tres tramos, precio cerrado</h2>
+  <div class="tramos">
+    <div class="tramo">
+      <div class="fila"><h3>Tier 1 · Triage de un job</h3><span class="precio">USD 150</span></div>
+      <p>La fila del hallazgo: <code>archivo:línea</code> del verbo que neutraliza la compuerta,
+         el job al que afecta y el comando de una línea que lo reproduce en tu árbol.
+         Si el job no tiene fail-open, el informe lo dice y publica las líneas que sí se leyeron.</p>
+      <span class="plazo">Entrega: 2 días hábiles desde el acceso al repositorio.</span>
+    </div>
+    <div class="tramo destacado">
+      <div class="fila"><h3>Tier 2 · Triage + parche</h3><span class="precio">USD 350</span></div>
+      <p>Todo lo del Tier 1, más el diff de remediación mínimo —el que aplica tú, no yo— con la
+         razón de cada línea cambiada y qué prueba deja de poder fallar después.</p>
+      <span class="plazo">Entrega: 4 días hábiles.</span>
+    </div>
+    <div class="tramo">
+      <div class="fila"><h3>Tier 3 · Remediación + arnés</h3><span class="precio">USD 600</span></div>
+      <p>Todo lo del Tier 2, más un test en <code>tests/</code> que falla si el fail-open vuelve a
+         entrar. La compuerta queda en tu repositorio, ejecutándose en tu CI, sin depender de mí.</p>
+      <span class="plazo">Entrega: 7 días hábiles.</span>
+    </div>
+  </div>
+  <p class="bajada" style="font-size:.85rem">
+    Más de 5 repositorios o más de un proveedor de CI: se cotiza por proyecto antes de empezar.
+    El precio es fijo para el alcance descrito; si el alcance tiene que cambiar, se cambia la
+    cotización antes del primer commit, nunca después.
+  </p>
+
+  <h2>Qué entra en el alcance</h2>
+  <ul>
+    <li><b>Fail-open en CI.</b> Verbos que convierten una prueba en una sugerencia:
+        <code>|| true</code>, <code>continue-on-error</code>, <code>allow_failure</code>,
+        <code>returnStatus: true</code>, <code>soft_fail</code>, <code>catch</code> alrededor del paso
+        que prueba. Cuatro proveedores leídos de verdad: GitHub Actions, GitLab CI, Jenkinsfile y Buildkite.</li>
+    <li><b>Fronteras de acoplamiento.</b> Ciclos de importación que nunca rompen para tu propia suite
+        porque la suite se escribió obedeciendo el orden que el ciclo impone — y sí rompen para un
+        consumidor externo. <a href="https://github.com/alexisromtz-lab/auditor-toolkit/blob/main/case_studies/devto/encontre-2-bugs-reales-en-django-20261117.md">Caso completo, público</a>.</li>
+    <li><b>Invariantes de estado y conservación.</b> Ledgers, ingestas y máquinas de estados: que
+        ninguna transición quede muda, que el dinero y los eventos que entran sean exactamente los que
+        se contabilizan, y que un fallo a mitad de camino no deje el saldo en un estado que nadie declaró.</li>
+    <li><b>Dependencias y cadena de suministro.</b> Artefactos que tu build ejecuta y que nadie compara
+        contra el índice que decía instalar.</li>
+  </ul>
+
+  <h2>Qué no se vende</h2>
+  <ul>
+    <li>Pentesting, exploits ni acceso a producción o a datos de tus clientes.</li>
+    <li>Un informe de escáner sin prueba de que el fallo es alcanzable. Si no puedo reproducirlo, no lo cobro: lo digo.</li>
+    <li>Un número sin <code>archivo:línea</code>. Toda cifra del informe viene con el comando que la produce.</li>
+    <li>CircleCI y Azure Pipelines: no los leo. Cuando un repositorio no es de un proveedor cubierto,
+        el informe lo declara ausente en vez de contarlo como cero.</li>
+  </ul>
+
+  <h2>La prueba</h2>
+  <p>
+    El motor no es público. Lo que sí es público es lo que encontró en repositorios de terceros,
+    con su número, en el tracker del propio proyecto:
+  </p>
+  <ul class="prueba">
+    <li>
+      <a href="https://github.com/huggingface/lighteval/issues/1486">huggingface/lighteval #1486</a>
+      <span class="donde">Prueba de un conjunto de datos reportada como ejecutada sin ejecutarse.</span>
+    </li>
+    <li>
+      <a href="https://github.com/livekit/agents/issues/8417">livekit/agents #8417</a>
+      <span class="donde">Compuerta imperativa: el fallo de la prueba se descarta antes de llegar al exit code.</span>
+    </li>
+    <li>
+      <a href="https://gitlab.com/gnutls/gnutls/-/work_items/1996">gnutls/gnutls · work item 1996</a>
+      <span class="donde">Job cuya compuerta está escrita para no fallar nunca.</span>
+    </li>
+  </ul>
+
+  <h2>Antes de pagar: una fila gratis</h2>
+  <p>
+    Mándame la URL pública de tu repositorio. Si tu pipeline tiene un fail-open, te devuelvo la fila
+    del hallazgo con su <code>archivo:línea</code> y el comando que lo reproduce — una sola fila, sin
+    coste y sin compromiso. Si no lo tiene, te lo digo igual. Un repositorio por persona, respuesta en
+    2 días hábiles.
+  </p>
+
+  <div class="contacto">
+    <strong>Escribe y te contesto yo, no un formulario.</strong>
+    <div class="botones">
+      <a class="boton"
+         href="mailto:alexis@tiendasplatino.com.mx?subject=Auditor%C3%ADa%20de%20CI&body=Repo%20p%C3%BAblico%3A%20%0D%0AProveedor%20de%20CI%20(GitHub%20Actions%20%2F%20GitLab%20%2F%20Jenkins%20%2F%20Buildkite)%3A%20%0D%0AJob%20que%20me%20preocupa%3A%20%0D%0ATier%20que%20me%20interesa%20(150%20%2F%20350%20%2F%20600)%3A%20%0D%0A">
+        Escribir el correo
+      </a>
+      <button class="boton secundario" id="copiar" type="button">Copiar la dirección</button>
+    </div>
+    <span class="direccion">alexis@tiendasplatino.com.mx</span>
+    <p class="aviso-copia" id="aviso" role="status" aria-live="polite"></p>
+  </div>
+
+  <p class="regla">
+    <strong>Regla de la casa:</strong> ningún informe se entrega sin decir <b>qué no prueba</b>. Cada
+    hallazgo lleva su límite escrito al lado, y si el límite invalida el hallazgo, no se entrega.
+    Los cuatro repositorios de arriba son el mismo criterio aplicado a proyectos que no me pagaron nada.
+  </p>
+  <p class="regla">
+    Esta página no mide visitas. Mide solicitudes: si el correo llega, funcionó.
+    Los datos de los tres demos del escaparate son de otra línea —
+    <a href="./">vuelve al índice</a> si lo que buscabas era código ejecutable, no un servicio.
+  </p>
+</main>
+<script>
+  const direccion = 'alexis@tiendasplatino.com.mx';
+  const boton = document.getElementById('copiar');
+  const aviso = document.getElementById('aviso');
+
+  async function copiar() {
+    try {
+      await navigator.clipboard.writeText(direccion);
+    } catch (e) {
+      const campo = document.createElement('textarea');
+      campo.value = direccion;
+      campo.setAttribute('readonly', '');
+      campo.style.position = 'fixed';
+      campo.style.opacity = '0';
+      document.body.appendChild(campo);
+      campo.select();
+      document.execCommand('copy');
+      document.body.removeChild(campo);
+    }
+    aviso.textContent = 'Copiada: ' + direccion;
+    setTimeout(() => { aviso.textContent = ''; }, 4000);
+  }
+
+  boton.addEventListener('click', copiar);
+</script>
+</body>
+</html>
