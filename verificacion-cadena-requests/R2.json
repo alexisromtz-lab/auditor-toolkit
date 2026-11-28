@@ -1,0 +1,204 @@
+{
+  "destino": "v2.32.2",
+  "formato": "recibo-de-composicion/2",
+  "frontera": null,
+  "frontera_vacua": false,
+  "origen": "v2.32.1",
+  "sostiene": true,
+  "tramos": [
+    {
+      "destino": "v2.32.2",
+      "digest_destino": "372de2cb4608696f34530526dae00c23ebe28682be96d5c1e9472d52e71f3f6a",
+      "digest_origen": "73588f1c1f464270bf04edad6b80fa863ee08a8d904a4689479f7d50d3d1b38a",
+      "origen": "v2.32.1",
+      "pagina_destino": [
+        {
+          "digest": "e3168011198f0c804fb1ad8fb23a54f6bd3aca8a0afb69992874d90215915adb",
+          "motivo": "",
+          "ruta": "src/requests/__init__.py"
+        },
+        {
+          "digest": "cb61f237f4724bbd7b9f6f17c9940d3bbad1e319ee5eaf9487be23060147184d",
+          "motivo": "",
+          "ruta": "src/requests/__version__.py"
+        },
+        {
+          "digest": "9cc4329abe21b37d93a95a3901b0ab99c24486f3d487bc57965bb2ab0b252e24",
+          "motivo": "",
+          "ruta": "src/requests/_internal_utils.py"
+        },
+        {
+          "digest": "faa6f6ff3a0d4e7a975a7ebbca1b8d8fb0a6db3ccb6531c72974fb28fc997ebd",
+          "motivo": "",
+          "ruta": "src/requests/adapters.py"
+        },
+        {
+          "digest": "fd96fd39aeedcd5222cd32b016b3e30c463d7a3b66fce9d2444467003c46b10b",
+          "motivo": "",
+          "ruta": "src/requests/api.py"
+        },
+        {
+          "digest": "905ef9b6a9cb72d67d31ffe19bd4d9223e1c4169cde6ec51cfca16b31e70991d",
+          "motivo": "",
+          "ruta": "src/requests/auth.py"
+        },
+        {
+          "digest": "67d49be35d009efea35054f2b2cd23145854eb1b2df1cb442ea7f2f04bf6de0c",
+          "motivo": "",
+          "ruta": "src/requests/certs.py"
+        },
+        {
+          "digest": "0b9c3f0cf2d2bab5cf81c75653bf1fa2b6b400f99b6245f61bcf50bc7e71ccf0",
+          "motivo": "",
+          "ruta": "src/requests/compat.py"
+        },
+        {
+          "digest": "6cd8be8aa123e0d3d9d34fa86feac7bf392f39bccdde5129830de0ea9692dd7c",
+          "motivo": "",
+          "ruta": "src/requests/cookies.py"
+        },
+        {
+          "digest": "8c93d2d545804ecf3a4a155468ba2b4e225bd52686ba83445a020225ea7e5646",
+          "motivo": "",
+          "ruta": "src/requests/exceptions.py"
+        },
+        {
+          "digest": "80f5f977f1fb5ddf3c6830017a386a1a097d075545453b79066898bcbdcfcc84",
+          "motivo": "",
+          "ruta": "src/requests/help.py"
+        },
+        {
+          "digest": "0a2bb2b221c0dfd57951f702057148c7cdc8ac3a6ec1f37d45c4d482fdbc7ed4",
+          "motivo": "",
+          "ruta": "src/requests/hooks.py"
+        },
+        {
+          "digest": "938daba17cc2f2efce6a000f422f54e0c91f3bb8b8af615d6aabccaacb4f7a17",
+          "motivo": "",
+          "ruta": "src/requests/models.py"
+        },
+        {
+          "digest": "fe0d2067af355320252874631fa91a9db6a8c71d9e01beaacdc5e2383c932287",
+          "motivo": "",
+          "ruta": "src/requests/packages.py"
+        },
+        {
+          "digest": "ca44c8f145864a5b4e7c7d3b1caa25947ee44c11b0e168620556901a67244f0e",
+          "motivo": "",
+          "ruta": "src/requests/sessions.py"
+        },
+        {
+          "digest": "889500780db96da4ddc3ee8f7c3d1e178aa1a48343251248fb268cab1b382c42",
+          "motivo": "",
+          "ruta": "src/requests/status_codes.py"
+        },
+        {
+          "digest": "f886e6855cf4e92fb968f499b94b6167afba0fd5ce8d1b935c739a6d8d38d573",
+          "motivo": "",
+          "ruta": "src/requests/structures.py"
+        },
+        {
+          "digest": "1e2402e8dabf0dade4b5a32217342487e7429378901c7284b184b990373ef02c",
+          "motivo": "",
+          "ruta": "src/requests/utils.py"
+        }
+      ],
+      "pagina_origen": [
+        {
+          "digest": "e3168011198f0c804fb1ad8fb23a54f6bd3aca8a0afb69992874d90215915adb",
+          "motivo": "",
+          "ruta": "src/requests/__init__.py"
+        },
+        {
+          "digest": "00fd58bd410a8c083767a6779643e7151193098a01ca355fcec2738c27449145",
+          "motivo": "",
+          "ruta": "src/requests/__version__.py"
+        },
+        {
+          "digest": "9cc4329abe21b37d93a95a3901b0ab99c24486f3d487bc57965bb2ab0b252e24",
+          "motivo": "",
+          "ruta": "src/requests/_internal_utils.py"
+        },
+        {
+          "digest": "6dab9fb88431998e2c28d79f5d3907c94251f62a732407bcd124564f92b20554",
+          "motivo": "",
+          "ruta": "src/requests/adapters.py"
+        },
+        {
+          "digest": "fd96fd39aeedcd5222cd32b016b3e30c463d7a3b66fce9d2444467003c46b10b",
+          "motivo": "",
+          "ruta": "src/requests/api.py"
+        },
+        {
+          "digest": "905ef9b6a9cb72d67d31ffe19bd4d9223e1c4169cde6ec51cfca16b31e70991d",
+          "motivo": "",
+          "ruta": "src/requests/auth.py"
+        },
+        {
+          "digest": "67d49be35d009efea35054f2b2cd23145854eb1b2df1cb442ea7f2f04bf6de0c",
+          "motivo": "",
+          "ruta": "src/requests/certs.py"
+        },
+        {
+          "digest": "0b9c3f0cf2d2bab5cf81c75653bf1fa2b6b400f99b6245f61bcf50bc7e71ccf0",
+          "motivo": "",
+          "ruta": "src/requests/compat.py"
+        },
+        {
+          "digest": "6cd8be8aa123e0d3d9d34fa86feac7bf392f39bccdde5129830de0ea9692dd7c",
+          "motivo": "",
+          "ruta": "src/requests/cookies.py"
+        },
+        {
+          "digest": "8c93d2d545804ecf3a4a155468ba2b4e225bd52686ba83445a020225ea7e5646",
+          "motivo": "",
+          "ruta": "src/requests/exceptions.py"
+        },
+        {
+          "digest": "80f5f977f1fb5ddf3c6830017a386a1a097d075545453b79066898bcbdcfcc84",
+          "motivo": "",
+          "ruta": "src/requests/help.py"
+        },
+        {
+          "digest": "0a2bb2b221c0dfd57951f702057148c7cdc8ac3a6ec1f37d45c4d482fdbc7ed4",
+          "motivo": "",
+          "ruta": "src/requests/hooks.py"
+        },
+        {
+          "digest": "938daba17cc2f2efce6a000f422f54e0c91f3bb8b8af615d6aabccaacb4f7a17",
+          "motivo": "",
+          "ruta": "src/requests/models.py"
+        },
+        {
+          "digest": "fe0d2067af355320252874631fa91a9db6a8c71d9e01beaacdc5e2383c932287",
+          "motivo": "",
+          "ruta": "src/requests/packages.py"
+        },
+        {
+          "digest": "ca44c8f145864a5b4e7c7d3b1caa25947ee44c11b0e168620556901a67244f0e",
+          "motivo": "",
+          "ruta": "src/requests/sessions.py"
+        },
+        {
+          "digest": "889500780db96da4ddc3ee8f7c3d1e178aa1a48343251248fb268cab1b382c42",
+          "motivo": "",
+          "ruta": "src/requests/status_codes.py"
+        },
+        {
+          "digest": "f886e6855cf4e92fb968f499b94b6167afba0fd5ce8d1b935c739a6d8d38d573",
+          "motivo": "",
+          "ruta": "src/requests/structures.py"
+        },
+        {
+          "digest": "1e2402e8dabf0dade4b5a32217342487e7429378901c7284b184b990373ef02c",
+          "motivo": "",
+          "ruta": "src/requests/utils.py"
+        }
+      ],
+      "sha256_regla": "b8282445cec31ec2f368caeb30c3944f6373a6bf4cd132d5c6ad49eda36d9bf9",
+      "testigos": [],
+      "veredicto": "intacta"
+    }
+  ],
+  "veredicto": "intacta"
+}
