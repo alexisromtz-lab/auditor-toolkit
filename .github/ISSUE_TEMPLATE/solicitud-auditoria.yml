@@ -1,0 +1,83 @@
+name: Solicitud de auditoría
+description: La fila gratis sobre un repositorio público, o un tramo de pago. Responde una persona, no un formulario.
+title: "Solicitud de auditoría"
+labels: ["solicitud-auditoria"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Una solicitud por persona. Respuesta en 2 días hábiles.
+
+        La fila gratis es **una fila**: el `archivo:línea` del verbo que neutraliza la
+        compuerta, el job al que afecta y el comando que lo reproduce. Si tu job no tiene
+        fail-open, el informe lo dice y publica las líneas que sí se leyeron.
+
+  - type: input
+    id: repositorio
+    attributes:
+      label: Repositorio público
+      description: URL del repositorio. Sin URL pública no hay ni fila gratis ni auditoría.
+      placeholder: https://github.com/org/repo
+    validations:
+      required: true
+
+  - type: dropdown
+    id: proveedor
+    attributes:
+      label: Proveedor de CI
+      options:
+        - GitHub Actions
+        - GitLab CI
+        - Jenkins
+        - Buildkite
+        - Otro
+        - No lo sé
+    validations:
+      required: true
+
+  - type: input
+    id: job
+    attributes:
+      label: Job o workflow que te preocupa
+      description: Ruta del workflow y el paso, si lo sabes. Si no, se busca.
+      placeholder: .github/workflows/ci.yml · el paso de tests
+    validations:
+      required: false
+
+  - type: dropdown
+    id: tramo
+    attributes:
+      label: Tramo que te interesa
+      options:
+        - La fila gratis
+        - "Tier 1 · USD 150"
+        - "Tier 2 · USD 350"
+        - "Tier 3 · USD 600"
+        - No lo sé todavía
+    validations:
+      required: false
+
+  - type: dropdown
+    id: canal
+    attributes:
+      label: ¿Por dónde llegaste?
+      description: Sirve para saber qué superficie trae solicitudes. No se usa para nada más.
+      options:
+        - LinkedIn
+        - X
+        - Bluesky
+        - Hacker News
+        - PyPI
+        - dev.to
+        - GitHub
+        - Otra
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: lectura
+    attributes:
+      label: Antes de enviar
+      options:
+        - label: Entiendo que el informe publica qué no prueba, y que si el límite invalida el hallazgo, el hallazgo no se entrega.
+          required: true

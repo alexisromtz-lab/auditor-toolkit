@@ -89,6 +89,17 @@
   }
   .aviso-copia { color: var(--verde); font-size: .82rem; min-height: 1.2em; }
 
+  pre {
+    margin: 0 0 .85rem;
+    padding: .9rem 1rem;
+    background: var(--panel);
+    border: 1px solid var(--borde);
+    border-radius: 8px;
+    overflow-x: auto;
+    font: .8rem/1.55 ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  pre code { background: none; padding: 0; }
+
   .regla {
     margin-top: 2.5rem;
     padding-top: 1.1rem;
@@ -184,6 +195,26 @@
     </li>
   </ul>
 
+  <h2>Antes de pedir nada: mira cómo se entrega</h2>
+  <p>
+    La disciplina que cobro está publicada como cápsula ejecutable: seis archivos, un comando,
+    cero dependencias, cero <code>pip</code>. Un recibo firmado con Ed25519 ata un sujeto en tres
+    versiones, y dos superficies retiradas viajan <b>dentro</b> de la carga firmada con su motivo —
+    cambiar un byte del motivo y la firma dice <code>REFUTA</code>. El mismo recibo publica sus
+    tres límites, incluido el que más incomoda: firmar prueba <b>quién</b> emitió los bytes, no que
+    el emisor dijera la verdad.
+  </p>
+  <pre><code>cp examples/verificar_recibo_externo.py examples/paquete-de-auditoria/recibo.* \
+   examples/paquete-de-auditoria/regla-*.txt /tmp/auditor/
+cd /tmp/auditor
+env -i PATH="$PATH" python3 -B verificar_recibo_externo.py --recibo recibo.json \
+    --firma recibo.firma --clave recibo.pub --regla regla-A-B.txt --regla regla-B-C.txt</code></pre>
+  <p class="aviso-copia">-> cierra   ·   RC 0   ·   un byte alterado lo deja en RC 1.</p>
+  <p class="en">
+    Código y escaparate completo:
+    <a href="https://github.com/alexisromtz-lab/protocol-core">alexisromtz-lab/protocol-core</a>.
+  </p>
+
   <h2>Antes de pagar: una fila gratis</h2>
   <p>
     Mándame la URL pública de tu repositorio. Si tu pipeline tiene un fail-open, te devuelvo la fila
@@ -193,9 +224,13 @@
   </p>
 
   <div class="contacto">
-    <strong>Escribe y te contesto yo, no un formulario.</strong>
+    <strong>Dos puertas, la misma persona: yo.</strong>
     <div class="botones">
       <a class="boton"
+         href="https://github.com/alexisromtz-lab/auditor-toolkit/issues/new?template=solicitud-auditoria.yml">
+        Pedir la fila gratis
+      </a>
+      <a class="boton secundario"
          href="mailto:alexis@tiendasplatino.com.mx?subject=Auditor%C3%ADa%20de%20CI&body=Repo%20p%C3%BAblico%3A%20%0D%0AProveedor%20de%20CI%20(GitHub%20Actions%20%2F%20GitLab%20%2F%20Jenkins%20%2F%20Buildkite)%3A%20%0D%0AJob%20que%20me%20preocupa%3A%20%0D%0ATier%20que%20me%20interesa%20(150%20%2F%20350%20%2F%20600)%3A%20%0D%0A">
         Escribir el correo
       </a>
@@ -203,6 +238,10 @@
     </div>
     <span class="direccion">alexis@tiendasplatino.com.mx</span>
     <p class="aviso-copia" id="aviso" role="status" aria-live="polite"></p>
+    <p class="en" style="margin:.75rem 0 0">
+      El formulario de GitHub deja la solicitud en un registro público: sirve si prefieres no
+      escribir a un correo personal. Los tres campos del correo son los mismos.
+    </p>
   </div>
 
   <p class="regla">
@@ -211,7 +250,9 @@
     Los cuatro repositorios de arriba son el mismo criterio aplicado a proyectos que no me pagaron nada.
   </p>
   <p class="regla">
-    Esta página no mide visitas. Mide solicitudes: si el correo llega, funcionó.
+    Esta página no mide visitas. Mide solicitudes: si el issue aparece en el repositorio o el correo
+    llega, funcionó. El canal viaja en el asunto del correo y en el campo «¿Por dónde llegaste?» del
+    formulario, no en una cookie.
     Los datos de los tres demos del escaparate son de otra línea —
     <a href="./">vuelve al índice</a> si lo que buscabas era código ejecutable, no un servicio.
   </p>
