@@ -84,15 +84,12 @@ SUSTITUTORES = {"setattr", "patch", "mock.patch", "unittest.mock.patch",
 
 # Deudas con nombre, motivo y fecha. Una deuda sin plazo es una exencion
 # permanente disfrazada; `test_las_deudas_no_envejecen` la cobra.
-DEUDAS = {
-    "research/recepcion/instruments/medir_recepcion.py": {
-        "fronteras": {"urlopen", "gh"},
-        "motivo": ("decide la rama A/B/C/D del 19-N y esta congelado hasta el "
-                   "veredicto; su self-test sustituye la fachada `_json_remoto`, "
-                   "nunca el cuerpo real ni el transporte `gh`"),
-        "hasta": datetime.date(2026, 11, 20),
-    },
-}
+#
+# Vacia desde el 28-Nov-2026: la de `medir_recepcion.py` cubria `urlopen` y `gh`
+# porque su `--self-test` sustituia la fachada `_json_remoto`, nunca el
+# transporte. Ahora sustituye los dos transportes reales, asi que la orilla
+# existe y la exencion sobraba.
+DEUDAS: dict[str, dict] = {}
 
 # Deudas del otro eje: instrumentos que exponen `--self-test` y no tienen quien
 # lo ejecute. Una deuda aqui es un verde que hoy es prosa, con fecha de cobro.
@@ -238,11 +235,27 @@ def _nombra(archivo: str, invocados: set[str]) -> bool:
 
 
 def analizar(fuente: str) -> tuple[set[str], set[str]]:
-    """Devuelve (fronteras que ejecuta, fronteras que sustituye)."""
+    """Devuelve (fronteras que ejecuta, fronteras que sustituye).
+
+    `gh` no se parece a `urlopen`: no hay un nombre de red que sustituir, asi que
+    `_etiqueta` nunca lo absolvia y un instrumento que lanza `gh` cargaba con una
+    deuda perpetua que ademas vencia (medido el 28-Nov-2026: la de
+    `medir_recepcion.py` vencio el 20-Nov y dejo `main` en rojo). La orilla de un
+    subproceso se declara sustituyendo **el lanzador con el que se invoca**: si el
+    `--self-test` reemplaza `subprocess.run`, la llamada a `gh` corre contra un
+    doble. Basta uno sin sustituir para que la frontera siga desnuda.
+    """
     arbol = ast.parse(fuente)
     alias = _alias(arbol)
     toca: set[str] = set()
     corta: set[str] = set()
+    lanzan: set[str] = set()
+    sustituidos: set[str] = set()
+
+    def _sustituido(candidato: str) -> None:
+        nombre = alias.get(candidato, candidato)
+        if nombre in SUBPROCESO:
+            sustituidos.add(nombre)
 
     for nodo in ast.walk(arbol):
         if isinstance(nodo, ast.Call):
@@ -251,6 +264,7 @@ def analizar(fuente: str) -> tuple[set[str], set[str]]:
             if nombre in SUBPROCESO:
                 if _lanza_gh(nodo):
                     toca.add("gh")
+                    lanzan.add(nombre)
                 continue
             marca = _etiqueta(nombre)
             if marca:
@@ -260,6 +274,8 @@ def analizar(fuente: str) -> tuple[set[str], set[str]]:
                     marca = _etiqueta(candidato)
                     if marca:
                         corta.add(marca)
+                    else:
+                        _sustituido(candidato)
         elif isinstance(nodo, ast.Assign):
             for objetivo in nodo.targets:
                 nombre = _punteado(objetivo)
@@ -267,6 +283,10 @@ def analizar(fuente: str) -> tuple[set[str], set[str]]:
                 marca = _etiqueta(nombre)
                 if marca:
                     corta.add(marca)
+                elif nombre:
+                    _sustituido(nombre)
+    if lanzan and lanzan <= sustituidos:
+        corta.add("gh")
     return toca, corta
 
 
@@ -435,6 +455,40 @@ def test_el_censo_ve_el_transporte_gh():
         "    return subprocess.run([\"gh\", \"api\", \"repos/x\"], capture_output=True)\n")
     with _temporal() as raiz:
         _instalar(raiz, "demo_gh.py", fuente)
+        filas = censo(raiz)
+    assert filas[0]["toca"] == {"gh"}, filas
+    assert filas[0]["sin_orilla"] == {"gh"}, filas
+
+
+def test_el_censo_acepta_un_lanzador_sustituido_como_orilla():
+    """Control negativo: `gh` sale del indice si el doble reemplaza su lanzador."""
+    fuente = (
+        "import subprocess\n"
+        "\n"
+        "def traer():\n"
+        "    return subprocess.run([\"gh\", \"api\", \"repos/x\"], capture_output=True)\n"
+        "\n"
+        "def parche():\n"
+        "    subprocess.run = lambda *a, **k: None\n")
+    with _temporal() as raiz:
+        _instalar(raiz, "demo_gh_orilla.py", fuente)
+        filas = censo(raiz)
+    assert filas[0]["toca"] == {"gh"}, filas
+    assert filas[0]["sin_orilla"] == set(), filas
+
+
+def test_el_censo_no_absuelve_gh_por_sustituir_otro_lanzador():
+    """Control positivo: sustituir `Popen` no cubre la llamada que usa `run`."""
+    fuente = (
+        "import subprocess\n"
+        "\n"
+        "def traer():\n"
+        "    return subprocess.run([\"gh\", \"api\", \"repos/x\"], capture_output=True)\n"
+        "\n"
+        "def parche():\n"
+        "    subprocess.Popen = lambda *a, **k: None\n")
+    with _temporal() as raiz:
+        _instalar(raiz, "demo_gh_ajeno.py", fuente)
         filas = censo(raiz)
     assert filas[0]["toca"] == {"gh"}, filas
     assert filas[0]["sin_orilla"] == {"gh"}, filas

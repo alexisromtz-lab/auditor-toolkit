@@ -68,10 +68,14 @@ class TestRecepcion(unittest.TestCase):
         self.assertIsNotNone(coincidencia, proceso.stdout)
         corridos, declarados = (int(g) for g in coincidencia.groups())
         self.assertEqual(corridos, declarados, "el self-test declara un total que no corrio")
+        # 69 -> 73 el 28-Nov-2026: los cuatro canarios nuevos sustituyen los
+        # transportes reales (`urlopen` y el lanzador de `gh`) con dobles, que es
+        # la orilla que el censo de fronteras exige. Sin ellos la exencion vencia
+        # y `main` quedaba en rojo.
         self.assertEqual(
-            corridos, 69,
-            "el instrumento mide %d canarios y este archivo declara 69: si "
-            "anadiste canarios, sube el 69; si no, se perdieron" % corridos)
+            corridos, 73,
+            "el instrumento mide %d canarios y este archivo declara 73: si "
+            "anadiste canarios, sube el 73; si no, se perdieron" % corridos)
 
     def test_llave_devto_ilegible_es_rc_20(self) -> None:
         # Un archivo que no se puede leer es un error de invocacion, no un objeto

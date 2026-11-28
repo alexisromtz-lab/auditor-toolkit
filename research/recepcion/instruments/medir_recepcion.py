@@ -852,6 +852,52 @@ def self_test() -> int:
               vistas_de(["basura", {"id": 5059635, "page_views_count": 4}]), 4)
     comprobar("el lector queda restaurado", globals()["_json_remoto"], remoto_previo)
 
+    # 18. La orilla es el transporte, no la fachada. Sustituir `_json_remoto`
+    #     mide el parser y deja sin medir lo que de verdad toca la red: por eso
+    #     el censo de fronteras (`tests/test_orillas_de_red.py`) publicaba
+    #     `urlopen` y `gh` sin orilla y la exencion vencia el 20-Nov-2026. Aqui
+    #     se reemplazan los dos transportes reales --`urllib.request.urlopen` y
+    #     el lanzador de `gh`-- para que la llamada corra contra un doble.
+    urlopen_original = urllib.request.urlopen
+    run_original = subprocess.run
+
+    class _Respuesta:
+        """Lo minimo que `_json_remoto` usa de la respuesta: `read()`."""
+
+        def __init__(self, carga) -> None:
+            self._carga = carga
+
+        def read(self) -> bytes:
+            return json.dumps(self._carga).encode("utf-8")
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_excepcion) -> bool:
+            return False
+
+    def urlopen_doble(*_args, **_kwargs):
+        return _Respuesta({"metadata": {"id": 7}})
+
+    def run_doble(*_args, **_kwargs):
+        return subprocess.CompletedProcess(
+            args=[], returncode=0, stdout=json.dumps({"id": 7}), stderr="")
+
+    try:
+        urllib.request.urlopen = urlopen_doble
+        subprocess.run = run_doble
+        comprobar("el transporte http devuelve la carga del doble",
+                  _json_remoto("https://ejemplo.mx/registro"), {"metadata": {"id": 7}})
+        comprobar("el transporte gh devuelve la carga del doble",
+                  _json_gh("repos/ejemplo/x"), {"id": 7})
+    finally:
+        urllib.request.urlopen = urlopen_original
+        subprocess.run = run_original
+    comprobar("urlopen queda restaurado",
+              urllib.request.urlopen is urlopen_original, True)
+    comprobar("el lanzador de gh queda restaurado",
+              subprocess.run is run_original, True)
+
     if fallos:
         print(f"SELF-TEST FALLA: {len(fallos)} defecto(s)")
         for fallo in fallos:
