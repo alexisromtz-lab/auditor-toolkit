@@ -41,6 +41,7 @@ eslabon | 2 de 2 | v2.32.1 -> v2.32.2 | 1 tramo(s) | cierra
   limite | la firma dice quien emitio estos bytes; no que el emisor dijera la verdad ni que la cadena mida lo que afirma medir
 frontera de cadena | continua | v2.32.1 | 73588f1c1f46
 cadena | 2 eslabones | 1 enlace(s) | 0 sin medir | veredicto intacta | sostiene si
+autoria | 2 claves en 2 eslabones | d75a980182b1, 3d4017c3e843
 limite | la cadena mide el nodo compartido —nombre y bytes—: refuta el salto omitido que cambiara un byte y el que renombrado no encaja; es ciega solo cuando la pagina y el nombre coinciden, y no cuenta los tramos que un eslabon no declara
 -> cierra
 ```
@@ -59,11 +60,22 @@ el mismo comando:
 ```
 eslabon | 1 de 2 | v2.32.0 -> v2.32.1 | 1 tramo(s) | no cierra
   firma | REFUTA | la firma no coteja este recibo | clave d75a980182b1 | 4997 bytes firmados
+  regla | v2.32.0->v2.32.1 | ata la transformacion a e27dcc3d9ba9
   tramo | v2.32.0->v2.32.1 | intacta | 18 filas | 71c06f728cab
+  veredicto | intacta | recalculado sobre 1 tramos | sostiene si
+  limite | el verificador comprueba que las paginas encadenadas son las mismas; no que B hiciera su trabajo
+  limite | la regla ata 1 tramo(s) a un artefacto declarado fuera; no prueba que B aplicara esa regla
 eslabon | 2 de 2 | v2.32.1 -> v2.32.2 | 1 tramo(s) | no cierra
   firma | REFUTA | la firma no coteja este recibo | clave 3d4017c3e843 | 4997 bytes firmados
+  regla | v2.32.1->v2.32.2 | ata la transformacion a b8282445cec3
+  tramo | v2.32.1->v2.32.2 | intacta | 18 filas | 372de2cb4608
+  veredicto | intacta | recalculado sobre 1 tramos | sostiene si
+  limite | el verificador comprueba que las paginas encadenadas son las mismas; no que B hiciera su trabajo
+  limite | la regla ata 1 tramo(s) a un artefacto declarado fuera; no prueba que B aplicara esa regla
 frontera de cadena | continua | v2.32.1 | 71c06f728cab
 cadena | 2 eslabones | 1 enlace(s) | 0 sin medir | veredicto divergente | sostiene no
+autoria | 2 claves en 2 eslabones | d75a980182b1, 3d4017c3e843
+limite | la cadena mide el nodo compartido —nombre y bytes—: refuta el salto omitido que cambiara un byte y el que renombrado no encaja; es ciega solo cuando la pagina y el nombre coinciden, y no cuenta los tramos que un eslabon no declara
 -> no cierra
 ```
 
@@ -82,7 +94,7 @@ la etiqueta intacta. Es decir, el enlace **no compara nombres**.
 
 | archivo | bytes | `sha256` (12) | qué es |
 |---|---:|---|---|
-| `verificar_recibo_externo.py` | 65 531 | `51b319550e32` | el verificador; biblioteca estándar, cero dependencias |
+| `verificar_recibo_externo.py` | 68 050 | `15a8e5c3f9d9` | el verificador; biblioteca estándar, cero dependencias |
 | `R1.json` | 7 050 | `c88f4093c36c` | recibo `v2.32.0 -> v2.32.1`, con sus 18 filas de página dentro |
 | `R1.firma` | 129 | `65ce91326d5a` | Ed25519 (RFC 8032) sobre la forma canónica del recibo |
 | `R1.pub` | 65 | `40d359139cfd` | clave pública del emisor 1 — `d75a980182b1…` |
@@ -92,13 +104,18 @@ la etiqueta intacta. Es decir, el enlace **no compara nombres**.
 | `regla-v2.32.0-v2.32.1.txt` | 446 | `e27dcc3d9ba9` | la regla declarada **fuera** del testigo del eslabón 1 |
 | `regla-v2.32.1-v2.32.2.txt` | 461 | `b8282445cec3` | la regla declarada fuera del eslabón 2 |
 
-Total: **80 926 B** (≈ 79 KiB). No viajan las páginas `.txt`: las 18 filas de cada una van dentro de
+Total: **83 445 B** (≈ 81 KiB). No viajan las páginas `.txt`: las 18 filas de cada una van dentro de
 su recibo, y por eso la frontera se puede recalcular sin el árbol.
 
 **Dos emisores, no uno.** Un recibo firmado dos veces por la misma clave prueba continuidad de bytes.
 Dos claves distintas prueban lo que una auditoría recurrente necesita: que el segundo corte **no lo
 firmó quien firmó el primero**. La verificación de una clave contra el otro recibo falla
 (`firma | REFUTA`), y eso es el control.
+
+**Y el número está escrito.** La corrida cierra con `autoria | 2 claves en 2 eslabones` y las dos
+etiquetas: no hay que contar hexadecimales a ojo para saber si detrás de la cadena hay una mano o dos.
+En una cadena de un solo auditor la línea dirá `1 clave en 2 eslabones` y el veredicto seguirá en
+RC 0 —una bitácora personal es válida—, pero ya no se podrá confundir con una cadena entre partes.
 
 ## Lo que este recibo no prueba
 
@@ -114,12 +131,16 @@ comprar nada:
 - No cuenta los tramos que un eslabón no declara: un recibo puede omitir trabajo y seguir cerrando.
 - No sobrevive a que el nodo intermedio se reescriba *y* se refirmen los dos eslabones: ahí ya no hay
   cadena que verificar, hay dos emisores nuevos, y lo que falla es la confianza en las claves.
+- `autoria |` cuenta **identidades criptográficas**, no partes independientes: dos claves distintas
+  pueden estar en la misma mano. Que sean dos organizaciones, o que el dato de origen sea honesto, no
+  lo mide este verificador ni ningún otro que sólo lea archivos.
 
 ## Procedencia y cómo se rehace
 
-Los nueve archivos son copias **byte a byte** de `protocol-core` @ `57458a7`
-(`examples/cadena-real/` y `examples/verificar_recibo_externo.py`), medidos con `platino-scan 1.5.8`
-sobre tres etiquetas consecutivas del repositorio `psf/requests`. En `protocol-core` cada paquete
+Los nueve archivos son copias **byte a byte** de `protocol-core`: los ocho del recibo @
+`57458a7` (`examples/cadena-real/`) y el verificador @ `9eb7b32`, la única pieza que cambió desde
+entonces —ahora cuenta las claves, no toca ni un byte del recibo—. Los estados se midieron con
+`platino-scan 1.5.8` sobre tres etiquetas consecutivas del repositorio `psf/requests`. En `protocol-core` cada paquete
 lleva su `reemitir.py`: si un recibo envejece, se vuelve a emitir en lugar de editarse a mano.
 
 Este repositorio **no** edita las copias: si una cambia, cae el control

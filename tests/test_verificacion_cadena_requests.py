@@ -8,7 +8,7 @@ cadena honesta cierra, que la forja consistente no cierra y que el nombre igual
 no compra el enlace.
 
 Por qué vive aquí y no sólo en `protocol-core`: allí el recibo prueba el
-instrumento; aquí prueba que el paquete **viajado** —nueve archivos, 80 KiB—
+instrumento; aquí prueba que el paquete **viajado** —nueve archivos, 81 KiB—
 funciona en un repositorio que no es el suyo. Un `env -i` en `/tmp` no deja
 rastro; esto sí.
 
@@ -30,11 +30,11 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CARPETA = REPO_ROOT / "verificacion-cadena-requests"
 
-#: `sha256` de las nueve piezas que viajan, medidas sobre `protocol-core` @ 57458a7.
+#: `sha256` de las nueve piezas que viajan, medidas sobre `protocol-core` @ 9eb7b32.
 #: Si alguien edita una copia, el primer control cae: el recibo no puede envejecer
 #: en silencio porque el aparato de CI de este repositorio lo reejecuta.
 MANIFIESTOS = {
-    "verificar_recibo_externo.py": "51b319550e32bcb3feaaa658b01c2314ac6f81d605d888227cfcdadeae2a96df",
+    "verificar_recibo_externo.py": "15a8e5c3f9d9a216a8d78d4a450f574d20581aa89c736971bdd95180ff9f879d",
     "R1.json": "c88f4093c36cdb7b0dbb2926e7bb8a3e7e9c2ad47393307ebddce778b3ab6ccc",
     "R2.json": "255bfd60d047650b216ed864fa26b7d1b78007c5860a22cb709dceaa1714d2bb",
     "R1.firma": "65ce91326d5a0f8b84a742adda319f53d5962a7e03b380de934d86863671b1c7",
@@ -124,6 +124,9 @@ class TestReciboDeCadenaAjena(unittest.TestCase):
             self.assertIn("-> cierra", salida)
             self.assertIn("clave d75a980182b1", salida)
             self.assertIn("clave 3d4017c3e843", salida)
+            self.assertIn(
+                "autoria | 2 claves en 2 eslabones | d75a980182b1, 3d4017c3e843", salida
+            )
             self.assertIn("eslabon | 2 de 2 | v2.32.1 -> v2.32.2 | 1 tramo(s) | cierra", salida)
 
     def test_p3_una_frontera_forjada_no_cierra(self) -> None:

@@ -128,6 +128,13 @@ RC 1 —`componer()` se niega a construirlo, el auditor si puede juzgarlo, y lo 
 juzga es que la cadena no enlaza—. La cadena no re-mide tramos ni hereda
 veredictos: un eslabon intacto no absuelve al anterior.
 
+Con `--clave` y `--firma` la cadena publica ademas `autoria | k claves en m
+eslabones`: cuenta **identidades criptograficas**, no firmas validas. Dos
+eslabones firmados con la misma clave son dos actos de una sola mano, y la linea
+lo dice aunque el veredicto no cambie —una bitacora de un unico auditor es
+valida—. Y dos claves distintas no prueban dos partes: prueban dos identidades,
+que es otra cosa y se declara aparte.
+
 La frontera es **nombre y bytes**, y eso acota el punto ciego de forma exacta: un
 salto omitido que cambiara un solo byte no se puede disfrazar de enlace continuo
 —renombrar el nodo lo deja en `ROTA`, porque los digests recalculados de las dos
@@ -269,6 +276,12 @@ def _rango(veredicto: str) -> int:
     if veredicto not in RANGO:
         raise EntradaInvalida("veredicto desconocido: %r" % (veredicto,))
     return RANGO.index(veredicto)
+
+
+def _cuenta(cantidad: int, uno: str, varios: str) -> str:
+    """El numero con su sustantivo: `1 clave`, `2 eslabones`."""
+
+    return "%d %s" % (cantidad, uno if cantidad == 1 else varios)
 
 
 def _filas(crudas: object, donde: str) -> List[Tuple[str, str, str]]:
@@ -1119,12 +1132,16 @@ def verificar_cadena(
     mismo nodo con los mismos bytes, y que cada eslabon se sostenga **por
     separado** con su regla y su firma. Lo segundo se delega entero en
     `verificar()`: la cadena no re-mide tramos ni hereda veredictos, porque un
-    eslabon intacto no absuelve al anterior ni al siguiente.
+    eslabon intacto no absuelve al anterior ni al siguiente. Con claves publicas
+    mide ademas la cardinalidad de la autoria —`autoria | k claves en m
+    eslabones`—, que es lo que separa una cadena de dos manos de la de un solo
+    auditor firmando dos veces.
 
     QUE NO MIDE. Que el eslabon k contenga la transformacion que el eslabon k+1
     supone: eso se mide regla a regla dentro de cada eslabon. Y no cuenta los
     tramos que un eslabon no declara: un recibo que se salta dos saltos en uno
-    declara uno, y el que lo declara es el emisor.
+    declara uno, y el que lo declara es el emisor. Tampoco mide que dos claves
+    distintas esten en dos manos distintas: cuenta identidades, no partes.
 
     EL PUNTO CIEGO, ACOTADO. La frontera compara **nombre y bytes** del nodo
     compartido, asi que un salto omitido que cambiara un byte no pasa por continuo
@@ -1225,6 +1242,38 @@ def verificar_cadena(
     )
     if not any(clave is not None for clave in claves):
         lineas.append("limite | cadena sin firmas | la continuidad se midio; la autoria no")
+    else:
+        # Una firma valida por eslabon no dice cuantas manos hay detras: dos
+        # eslabones firmados con la misma clave declaran dos actos y una sola
+        # identidad. Se cuenta y se publica; el veredicto no se toca, porque una
+        # bitacora de un solo auditor tambien sostiene.
+        con_clave: List[bytes] = [clave for clave in claves if clave is not None]
+        # La identidad es la clave misma —`_leer_hex` ya entrego bytes canonicos,
+        # sin espacios ni comentarios—, y la etiqueta es la misma que imprime
+        # cada eslabon, para que una mano se pueda seguir de una linea a otra.
+        identidades: List[bytes] = []
+        for clave in con_clave:
+            if clave not in identidades:
+                identidades.append(clave)
+        partes = [
+            "autoria | %s en %s"
+            % (
+                _cuenta(len(identidades), "clave", "claves"),
+                _cuenta(len(recibos), "eslabon", "eslabones"),
+            ),
+            ", ".join(clave.hex()[:12] for clave in identidades[:3])
+            + (" y %d mas" % (len(identidades) - 3) if len(identidades) > 3 else ""),
+        ]
+        if len(con_clave) < len(recibos):
+            partes.append(
+                "%s sin clave" % _cuenta(len(recibos) - len(con_clave), "eslabon", "eslabones")
+            )
+        elif len(identidades) < len(con_clave):
+            partes.append(
+                "%s firma mas de un eslabon"
+                % _cuenta(len(con_clave) - len(identidades), "clave", "claves")
+            )
+        lineas.append(" | ".join(partes))
     lineas.append(
         "limite | la cadena mide el nodo compartido —nombre y bytes—: refuta el salto"
         " omitido que cambiara un byte y el que renombrado no encaja; es ciega solo"
