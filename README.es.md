@@ -208,6 +208,58 @@ vende.
 
 ---
 
+## Catálogo público — un comando por instrumento
+
+Son repositorios públicos distintos, todos medidos `PUBLIC` en GitHub. Cada comando de abajo se
+corrió antes de publicarse y devolvió `RC 0` con su propio uso impreso. A `uvx` se le pasa la URL
+`git+https` completa porque **ninguno de estos paquetes está en PyPI**: un nombre suelto resolvería
+al código de otro o a nada, y un comando que sólo funciona en la máquina del autor no es un comando.
+
+```bash
+uvx --from git+https://github.com/alexisromtz-lab/fsm-ledger-guard       fsm-ledger-guard       --help
+uvx --from git+https://github.com/alexisromtz-lab/git-complement-audit   git-complement-audit   --help
+uvx --from git+https://github.com/alexisromtz-lab/test-ordinal-ratchet   test-ordinal-ratchet   --help
+uvx --from git+https://github.com/alexisromtz-lab/merge-lattice-governor merge-lattice-governor --help
+uvx --from git+https://github.com/alexisromtz-lab/red-green-sandbox     redgreen-sandbox       --help
+```
+
+La quinta línea lleva dos nombres distintos a propósito —la distribución es `red-green-sandbox` y el
+ejecutable es `redgreen-sandbox`— y `uvx` lo dice cuando los nombres no coinciden en vez de fallar en
+silencio. Una sexta pieza, [`ts-py-anchor-guard`](https://github.com/alexisromtz-lab/ts-py-anchor-guard),
+falta de ese bloque a propósito: su `pyproject.toml` no declara `[project.scripts]`, así que es una
+GitHub Action cuyos códigos de salida son el contrato, no un CLI. Se declara aquí en lugar de
+inventarle una línea de `uvx` que se rompería al copiarla.
+
+| Repositorio | Qué pregunta contesta |
+|---|---|
+| [`fsm-ledger-guard`](https://github.com/alexisromtz-lab/fsm-ledger-guard) | ¿Una máquina de estados financiera conserva su saldo, o hay un ciclo que lo fuga? |
+| [`git-complement-audit`](https://github.com/alexisromtz-lab/git-complement-audit) | ¿Qué rutas guarda git fuera de `HEAD`, antes de que `worktree prune` o `gc --prune` las destruyan? |
+| [`test-ordinal-ratchet`](https://github.com/alexisromtz-lab/test-ordinal-ratchet) | ¿Dos pruebas se pisan el nombre, y cuánta deuda heredada no está viendo nadie? |
+| [`merge-lattice-governor`](https://github.com/alexisromtz-lab/merge-lattice-governor) | ¿En qué orden exacto aterrizan las ramas bajo solvencia por prefijo? |
+| [`red-green-sandbox`](https://github.com/alexisromtz-lab/red-green-sandbox) | ¿El parche resuelve el issue (`RC != 0` → `RC == 0`) sin mutar el examen? |
+
+## El censo — lo que el instrumento dice de sí mismo
+
+[`panel-de-estado.md`](./panel-de-estado.md) es un corte **fechado**, no un estado vivo: 50
+repositorios de una máquina, cada uno con sus tres fronteras medidas por separado —`sucio` (árbol
+contra `HEAD`), `sin_empujar` (`HEAD` contra su upstream) y `sin_fusionar` (`HEAD` contra
+`origin/main`)—, más la tabla de límites y el único comando que reproduce el corte. Cuando una
+frontera no se puede medir, la fila dice `NO_MEDIDO` y el panel la cuenta en su propia columna: **una
+referencia ausente nunca se colapsa a cero**, que es justo el modo de fallo que este toolkit audita
+en otros.
+
+El corte del `2026-11-29T06:57:30Z` devuelve **RC 1**, y ese código es el producto: **31**
+repositorios limpios y **19** que no lo están —**4** con sólo el árbol sucio, **8** con trabajo
+confirmado sin integrar y **8** con alguna frontera sin medir, donde una fila cae en dos cuentas a
+propósito porque mide dos cosas distintas: los contadores del panel **no son disjuntos**, y el panel
+lo dice—. Un panel que informara `limpio` sobre los 50 sería un verde falso, no un censo.
+
+Cuatro de esas fronteras se cerraron en el mismo ciclo; el panel las nombra con su `HEAD` —
+`fsm-ledger-guard` `e2e33a4`, `litellm-ttl` `4cd2b3f0`, `red-green-sandbox` `d15e649` y
+`la-auditora` `77664d9`, las cuatro en `sucio 0 | sin_empujar 0 | sin_fusionar 0`—. Los repositorios
+privados de esa población se publican como alias `repo-NN` y con su rama retenida: el censo se puede
+reproducir sin convertir el inventario de trabajo de nadie en texto público.
+
 ## Pieza 1 · `pre-write-gate` (A2.1) — ¿esta escritura tiene derecho a ocurrir?
 
 Un gate que se corre **antes** de escribir: no mide el resultado, mide si la escritura está autorizada.
