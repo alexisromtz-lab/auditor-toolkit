@@ -4,17 +4,17 @@
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24293665.svg)](https://doi.org/10.5281/zenodo.24293665)
 
 <!-- PLATINO-LABS-ARCHITECTURE-AUDIT:START -->
-[![Static Python scan: 49 modules, 0 cyclic SCC — observation, not a certification](https://img.shields.io/badge/static%20scan-49%20modules%20%C2%B7%200%20cyclic%20SCC-6C48B1)](https://github.com/alexisromtz-lab/auditor-toolkit/actions/runs/46230739111)
+[![Static Python scan: 51 modules, 0 cyclic SCC — observation, not a certification](https://img.shields.io/badge/static%20scan-51%20modules%20%C2%B7%200%20cyclic%20SCC-6C48B1)](https://github.com/alexisromtz-lab/auditor-toolkit/actions/runs/46282728860)
 
 ### Static architecture scan · observed metrics (not a certification)
 
 | Observed metric | Value |
 |---|---:|
-| Python modules | 49 |
+| Python modules | 51 |
 | Cyclic components (SCC) | 0 |
-| Python source bytes | 915,538 bytes |
+| Python source bytes | 944,087 bytes |
 
-Commit: `2f755bc8e6f80f23a8dcff93c757181b4a854e08` · Observed at: `2026-11-29T05:48:48Z` (UTC) · [Workflow run](https://github.com/alexisromtz-lab/auditor-toolkit/actions/runs/46230739111)
+Commit: `45210c5e01fc0382a2fffb6b728b5e8cb9f26c20` · Observed at: `2026-11-29T16:12:59Z` (UTC) · [Workflow run](https://github.com/alexisromtz-lab/auditor-toolkit/actions/runs/46282728860)
 
 **What this shows.** How many tracked Python files are eligible for static analysis, how many of their dependency components close a cycle, and how many bytes they total — measured on the single commit cited above.
 
