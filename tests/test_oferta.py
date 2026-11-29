@@ -14,6 +14,13 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 PAGINA = REPO_ROOT / "oferta.html"
 PLANTILLAS = REPO_ROOT / ".github" / "ISSUE_TEMPLATE"
+CAPSULA = REPO_ROOT / "verificacion-cadena-requests"
+
+#: Los nueve archivos que el comprador copia para correr la cadena. Las tres
+#: paginas no viajan: las filas van dentro del recibo y el digest se recalcula.
+NUEVE = ("R1.json", "R1.pub", "R1.firma", "R2.json", "R2.pub", "R2.firma",
+         "regla-v2.32.0-v2.32.1.txt", "regla-v2.32.1-v2.32.2.txt",
+         "verificar_recibo_externo.py")
 
 
 class TestPuertaDeSolicitud(unittest.TestCase):
@@ -43,6 +50,28 @@ class TestPuertaDeSolicitud(unittest.TestCase):
         self.assertIn("required: true", bloque.group(1))
         # La ultima casilla es la que hace del limite una lectura, no una letra chica.
         self.assertRegex(texto, r"(?ms)type: checkboxes.*required: true")
+
+    def test_la_cadena_que_ofrece_la_pagina_es_la_que_el_recibo_mide(self) -> None:
+        """Un comando copiable que nombra archivos ausentes es una caja vacia.
+
+        La pagina cita un digest de frontera; el recibo lo publica. Si la pagina
+        cita uno que el recibo no mide, el lector verifica una promesa.
+        """
+
+        bloques = re.findall(r"(?s)<pre><code>(.*?)</code></pre>", self.pagina)
+        cadena = [bloque for bloque in bloques if "--cadena" in bloque]
+        self.assertEqual(len(cadena), 1, "la pagina no ofrece la cadena ejecutable")
+        nombres = set(re.findall(r"\b[\w.-]+\.(?:json|pub|firma|txt|py)\b", cadena[0]))
+        self.assertEqual(nombres, set(NUEVE), "la pagina ofrece otro juego de archivos")
+        for nombre in sorted(nombres):
+            self.assertTrue((CAPSULA / nombre).is_file(), f"la pagina nombra {nombre} y no esta")
+
+        frontera = re.search(
+            r"frontera de cadena \| continua \| v\d[\d.]* \| [0-9a-f]{12}", self.pagina)
+        self.assertIsNotNone(frontera, "la pagina no cita el nodo compartido")
+        assert frontera is not None
+        recibo = (CAPSULA / "LEEME.md").read_text(encoding="utf-8")
+        self.assertIn(frontera.group(0), recibo, "la pagina cita un digest que el recibo no publica")
 
     def test_la_pagina_no_carga_medicion_de_terceros(self) -> None:
         """`no mide visitas` es una afirmacion publicada; un contador la falsifica."""
