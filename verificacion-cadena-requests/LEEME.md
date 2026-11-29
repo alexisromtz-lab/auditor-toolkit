@@ -1,11 +1,12 @@
 # Recibo de cadena — `psf/requests` `v2.32.0 -> v2.32.1 -> v2.32.2`
 
-Nueve archivos, un comando, ningún árbol y nada instalado: dos recibos emitidos **por separado**, con
+Once archivos, un comando, ningún árbol y nada instalado: dos recibos emitidos **por separado**, con
 **dos claves públicas distintas**, componen una cadena sobre un repositorio que no es nuestro, y se
-puede comprobar que nadie alteró el nodo intermedio entre las dos mediciones.
+puede comprobar que nadie alteró el nodo intermedio entre las dos mediciones — y que la segunda clave
+**relevó** a la primera, porque la primera firmó el traspaso.
 
 Este directorio es la prueba de que el paquete viaja: no son los bytes que quedaron en una carpeta
-temporal de la máquina que los emitió, sino los mismos nueve archivos que recibe un tercero,
+temporal de la máquina que los emitió, sino los mismos once archivos que recibe un tercero,
 versionados aquí y reejecutados por el aparato de CI de este repositorio en cada `push`.
 
 ## El comando
@@ -13,8 +14,13 @@ versionados aquí y reejecutados por el aparato de CI de este repositorio en cad
 ```
 env -i PATH="$PATH" python3 -B verificar_recibo_externo.py \
     --cadena R1.json,R2.json --clave R1.pub,R2.pub --firma R1.firma,R2.firma \
-    --regla regla-v2.32.0-v2.32.1.txt --regla regla-v2.32.1-v2.32.2.txt
+    --regla regla-v2.32.0-v2.32.1.txt --regla regla-v2.32.1-v2.32.2.txt \
+    --rotacion rotacion-v2.32.1.json
 ```
+
+`--rotacion` toma **una entrada por enlace**: esta cadena tiene dos recibos y un solo enlace, así que
+va un certificado. En una cadena de tres eslabones serían dos, y `-` marca el enlace que no declara
+relevo.
 
 `env -i` no es un adorno: borra el entorno entero (sin `PYTHONPATH`, sin árbol de trabajo, sin
 `site-packages` del proyecto) para que el verificador no pueda apoyarse en nada que el comprador no
@@ -40,8 +46,10 @@ eslabon | 2 de 2 | v2.32.1 -> v2.32.2 | 1 tramo(s) | cierra
   limite | la regla ata 1 tramo(s) a un artefacto declarado fuera; no prueba que B aplicara esa regla
   limite | la firma dice quien emitio estos bytes; no que el emisor dijera la verdad ni que la cadena mida lo que afirma medir
 frontera de cadena | continua | v2.32.1 | 73588f1c1f46
+rotacion | declarada | d75a980182b1 -> 3d4017c3e843 | nodo v2.32.1 | frontera 73588f1c1f46 | fecha 2026-11-28
 cadena | 2 eslabones | 1 enlace(s) | 0 sin medir | veredicto intacta | sostiene si
 autoria | 2 claves en 2 eslabones | d75a980182b1, 3d4017c3e843
+limite | la rotacion la firma la clave que se va y ata la frontera de su enlace: acredita quien releva a quien, no que la fecha declarada sea cierta —el recibo no trae reloj— ni que las dos claves esten en manos distintas
 limite | la cadena mide el nodo compartido —nombre y bytes—: refuta el salto omitido que cambiara un byte y el que renombrado no encaja; es ciega solo cuando la pagina y el nombre coinciden, y no cuenta los tramos que un eslabon no declara
 -> cierra
 ```
@@ -73,8 +81,10 @@ eslabon | 2 de 2 | v2.32.1 -> v2.32.2 | 1 tramo(s) | no cierra
   limite | el verificador comprueba que las paginas encadenadas son las mismas; no que B hiciera su trabajo
   limite | la regla ata 1 tramo(s) a un artefacto declarado fuera; no prueba que B aplicara esa regla
 frontera de cadena | continua | v2.32.1 | 71c06f728cab
+rotacion | REFUTA | ata la frontera 73588f1c1f46 y este enlace entrega 71c06f728cab
 cadena | 2 eslabones | 1 enlace(s) | 0 sin medir | veredicto divergente | sostiene no
 autoria | 2 claves en 2 eslabones | d75a980182b1, 3d4017c3e843
+limite | la rotacion la firma la clave que se va y ata la frontera de su enlace: acredita quien releva a quien, no que la fecha declarada sea cierta —el recibo no trae reloj— ni que las dos claves esten en manos distintas
 limite | la cadena mide el nodo compartido —nombre y bytes—: refuta el salto omitido que cambiara un byte y el que renombrado no encaja; es ciega solo cuando la pagina y el nombre coinciden, y no cuenta los tramos que un eslabon no declara
 -> no cierra
 ```
@@ -90,11 +100,11 @@ el nombre.
 Media forja —tocar una sola punta— la ve incluso la frontera: `frontera de cadena | ROTA` y RC 1, con
 la etiqueta intacta. Es decir, el enlace **no compara nombres**.
 
-## Los nueve archivos
+## Los once archivos
 
 | archivo | bytes | `sha256` (12) | qué es |
 |---|---:|---|---|
-| `verificar_recibo_externo.py` | 68 050 | `15a8e5c3f9d9` | el verificador; biblioteca estándar, cero dependencias |
+| `verificar_recibo_externo.py` | 78 578 | `bcc57496f634` | el verificador; biblioteca estándar, cero dependencias |
 | `R1.json` | 7 050 | `c88f4093c36c` | recibo `v2.32.0 -> v2.32.1`, con sus 18 filas de página dentro |
 | `R1.firma` | 129 | `65ce91326d5a` | Ed25519 (RFC 8032) sobre la forma canónica del recibo |
 | `R1.pub` | 65 | `40d359139cfd` | clave pública del emisor 1 — `d75a980182b1…` |
@@ -103,9 +113,11 @@ la etiqueta intacta. Es decir, el enlace **no compara nombres**.
 | `R2.pub` | 65 | `0d0b053c1497` | clave pública del emisor 2 — `3d4017c3e843…`, **distinta** |
 | `regla-v2.32.0-v2.32.1.txt` | 446 | `e27dcc3d9ba9` | la regla declarada **fuera** del testigo del eslabón 1 |
 | `regla-v2.32.1-v2.32.2.txt` | 461 | `b8282445cec3` | la regla declarada fuera del eslabón 2 |
+| `rotacion-v2.32.1.json` | 468 | `f5cfaf426bab` | el relevo: la clave 1 firma quién la sustituye y sobre qué frontera |
 
-Total: **83 445 B** (≈ 81 KiB). No viajan las páginas `.txt`: las 18 filas de cada una van dentro de
-su recibo, y por eso la frontera se puede recalcular sin el árbol.
+Total de las diez piezas con `sha256`: **94 441 B** (≈ 92 KiB); esta guía es la pieza once y no lleva
+digest —no se firma un texto que habla de las firmas—. No viajan las páginas `.txt`: las 18 filas de cada una van dentro de su recibo, y por eso
+la frontera se puede recalcular sin el árbol.
 
 **Dos emisores, no uno.** Un recibo firmado dos veces por la misma clave prueba continuidad de bytes.
 Dos claves distintas prueban lo que una auditoría recurrente necesita: que el segundo corte **no lo
@@ -131,21 +143,24 @@ comprar nada:
 - No cuenta los tramos que un eslabón no declara: un recibo puede omitir trabajo y seguir cerrando.
 - No sobrevive a que el nodo intermedio se reescriba *y* se refirmen los dos eslabones: ahí ya no hay
   cadena que verificar, hay dos emisores nuevos, y lo que falla es la confianza en las claves.
+- `rotacion |` acredita **quién releva a quién** y sobre qué frontera; la fecha la declara el propio
+  certificado, porque los recibos no traen reloj, y dos claves pueden estar en la misma mano.
 - `autoria |` cuenta **identidades criptográficas**, no partes independientes: dos claves distintas
   pueden estar en la misma mano. Que sean dos organizaciones, o que el dato de origen sea honesto, no
   lo mide este verificador ni ningún otro que sólo lea archivos.
 
 ## Procedencia y cómo se rehace
 
-Los nueve archivos son copias **byte a byte** de `protocol-core`: los ocho del recibo @
-`57458a7` (`examples/cadena-real/`) y el verificador @ `9eb7b32`, la única pieza que cambió desde
-entonces —ahora cuenta las claves, no toca ni un byte del recibo—. Los estados se midieron con
+Las diez piezas son copias **byte a byte** de `protocol-core`: los nueve archivos del recibo @
+`57458a7` (`examples/cadena-real/`, el certificado de relevo incluido) y el verificador @ `8961eba`,
+la única pieza que cambió desde entonces —ahora cuenta las claves y el relevo, y no toca ni un byte
+del recibo—. Los estados se midieron con
 `platino-scan 1.5.8` sobre tres etiquetas consecutivas del repositorio `psf/requests`. En `protocol-core` cada paquete
 lleva su `reemitir.py`: si un recibo envejece, se vuelve a emitir en lugar de editarse a mano.
 
 Este repositorio **no** edita las copias: si una cambia, cae el control
 `tests/test_verificacion_cadena_requests.py::test_p1_las_copias_son_las_que_se_firmaron`, que fija el
-`sha256` de las nueve.
+`sha256` de las diez.
 
 ## Cómo se comprueba desde aquí
 
@@ -153,7 +168,8 @@ Este repositorio **no** edita las copias: si una cambia, cae el control
 python -m pytest -q tests/test_verificacion_cadena_requests.py
 ```
 
-Cuatro controles: las copias son las firmadas · la cadena honesta cierra con RC 0 · la forja
-consistente da `divergente` con RC 1 · media forja da `ROTA` con RC 1. El tercero y el cuarto afirman
-cosas **opuestas** sobre la misma línea de frontera, así que ninguno de los dos puede pasar por
-accidente si el verificador cambia de conducta.
+Cinco controles: las copias son las firmadas · la cadena honesta cierra con RC 0 y declara el relevo ·
+la forja consistente da `divergente` con RC 1 · media forja da `ROTA` con RC 1 · un relevo mutado en
+un carácter da `rotacion | REFUTA` con RC 1. El tercero y el cuarto afirman cosas **opuestas** sobre
+la misma línea de frontera, y el quinto toca la única pieza que habla de las claves y no de los bytes,
+así que ninguno puede pasar por accidente si el verificador cambia de conducta.

@@ -15,6 +15,10 @@ Uso:
         --clave R.pub --firma R.firma                    # autoria del recibo
     python3 -B examples/verificar_recibo_externo.py \\
         --cadena R1.json,R2.json,R3.json                  # ¿enlazan las entregas?
+    python3 -B examples/verificar_recibo_externo.py \\
+        --cadena R1.json,R2.json --clave R1.pub,R2.pub \\
+        --firma R1.firma,R2.firma \\
+        --rotacion rot1.json                              # ¿declara k1 el relevo a k2?
 
 El bloque `alcance` del recibo no necesita bandera: si viaja, se contesta entero.
 
@@ -135,6 +139,25 @@ lo dice aunque el veredicto no cambie —una bitacora de un unico auditor es
 valida—. Y dos claves distintas no prueban dos partes: prueban dos identidades,
 que es otra cosa y se declara aparte.
 
+LA ROTACION, Y QUE ANADE A LA CARDINALIDAD. `--rotacion rot1.json[,-]` —uno por
+enlace, o `-` donde el enlace no declare relevo— trae un certificado firmado por
+la clave que **empezaba** el eslabon, que nombra a su relevo y ata la frontera de
+ese enlace: `rotacion | declarada | d75a980182b1 -> 3d4017c3e843 | nodo ... |
+frontera ... | fecha ...`. La diferencia con `autoria |` es de que se habla: la
+cardinalidad dice cuantas identidades hay; la rotacion dice que la que se va
+**declara** quien la releva, y lo declara sobre esta cadena concreta. Sin atar la
+frontera, un certificado se mudaria a otra cadena; sin exigir la firma de la clave
+saliente, una clave se coronaria a si misma (`REFUTA` con ese motivo exacto). La
+rotacion es opcional: sin `--rotacion` el informe es byte a byte el de antes, y
+el certificado no anade ni una linea.
+
+La fecha la declara el firmante y se publica **como declarada**: el recibo no
+trae reloj, asi que no hay orden temporal que cotejar contra los eslabones. Un
+relevo anterior a la entrega que dice relevar no se puede detectar aqui, y
+tampoco que las dos claves esten en manos distintas: la rotacion acredita la
+declaracion de quien se va, no la propiedad de la clave que llega. Las dos cosas
+se publican en `limite |`.
+
 La frontera es **nombre y bytes**, y eso acota el punto ciego de forma exacta: un
 salto omitido que cambiara un solo byte no se puede disfrazar de enlace continuo
 —renombrar el nodo lo deja en `ROTA`, porque los digests recalculados de las dos
@@ -179,7 +202,7 @@ Codigo de salida:
   mide, un bloque `motivos` que deja una exclusion anonima o justifica lo que
   no se excluyo, una bandera que este verificador no mide —se nombra, no se
   ignora—, o una cadena con menos de dos eslabones o con un numero de
-  reglas, claves o firmas que no cuadra con sus tramos).
+  reglas, claves, firmas o relevos que no cuadra con sus tramos).
 - `3` no se pudo medir la pregunta negativa (pagina con filas redactadas, o
   recibo sin pagina final). No es lo mismo que refutar: se declara. En
   `--cadena`, tambien un enlace al que le falta una de las dos paginas.
@@ -202,6 +225,13 @@ FORMATO_CANONICO = "%s  %s\n"
 #: razon que `FORMATO_CANONICO`: la firma coteja si los dos lados dicen lo mismo.
 DOMINIO_FIRMA = b"recibo-de-composicion/2\n"
 FORMATO_FIRMABLE = "recibo-de-composicion/2"
+
+#: La rotacion se firma en su propio dominio. Sin el, una firma de recibo
+#: presentada como rotacion —o una rotacion presentada como recibo— cotejaria,
+#: y dos actos distintos quedarian intercambiables: el tercero no podria saber
+#: cual de los dos le estan ensenando.
+DOMINIO_ROTACION = b"rotacion-de-clave/1\n"
+FORMATO_ROTACION = "rotacion-de-clave/1"
 
 #: El orden declarado en `UBICACION.md` §4, de mejor a peor, con `frontera_rota`
 #: encima porque un empalme roto invalida la cadena entera y no un tramo.
@@ -234,6 +264,7 @@ BANDERAS: Dict[str, int] = {
     "--exigir-regla": 0,
     "--clave": 1,
     "--firma": 1,
+    "--rotacion": 1,
     "-h": 0,
     "--help": 0,
 }
@@ -1099,6 +1130,119 @@ def verificar(
     return (1 if fallos else (3 if sin_medir else 0)), lineas, peor
 
 
+def _leer_rotacion(datos: object, enlace: int) -> Dict[str, object]:
+    """La **forma** del certificado de rotacion; sus valores se juzgan contra la cadena.
+
+    QUE MIDE. Que los cuatro campos que se comparan sean hex del tamano que dicen
+    ser. Un campo corto no es una rotacion debil: es una entrada que no se puede
+    cotejar, y se nombra aqui antes de que el cotejo la convierta en una
+    refutacion que no ocurrio.
+
+    LO QUE NO MIDE. Si los valores son los de esta cadena: eso lo decide
+    `_medir_rotacion` contra el enlace medido, no la forma del archivo.
+    """
+
+    if not isinstance(datos, dict):
+        raise EntradaInvalida("la rotacion del enlace %d no trae un objeto JSON" % enlace)
+    for campo, bytes_esperados in (("desde", 32), ("hacia", 32), ("frontera", 32), ("firma", 64)):
+        valor = datos.get(campo)
+        texto = valor if isinstance(valor, str) else ""
+        if len(texto) != 2 * bytes_esperados or any(c not in "0123456789abcdef" for c in texto):
+            raise EntradaInvalida(
+                "la rotacion del enlace %d trae %s ilegible: se esperan %d caracteres hex"
+                % (enlace, campo, 2 * bytes_esperados)
+            )
+    return datos
+
+
+def _mensaje_rotacion(datos: Dict[str, object]) -> bytes:
+    """Lo que la clave que se va firma: su propio dominio y el canon, sin el campo `firma`."""
+
+    cuerpo = {clave: valor for clave, valor in datos.items() if clave != "firma"}
+    return DOMINIO_ROTACION + _canonizar(cuerpo)
+
+
+def _medir_rotacion(
+    datos: Dict[str, object], desde: bytes, hacia: bytes, nodo: str, frontera: str, enlace: int
+) -> Tuple[Optional[bool], str]:
+    """`(sostiene, linea)` sobre un enlace concreto: la clave que se va declara su relevo.
+
+    QUE MIDE. Que el certificado lo firme la clave que **empezo** el eslabon, que
+    nombre como relevo a la clave que empieza el siguiente, y que ate **la
+    frontera de este enlace** —nombre y digest recalculado—. Las tres cosas
+    juntas son lo que convierte «dos identidades» en «una sucesion declarada»: sin
+    la tercera, el certificado se podria mudar a otra cadena; sin la primera, una
+    clave se coronaria a si misma.
+
+    LO QUE NO MIDE. La fecha: los recibos no traen marca de tiempo, asi que la
+    rotacion no se puede fechar contra ellos. Ni que las dos claves esten en
+    manos distintas: acredita la declaracion de quien se va, no la propiedad.
+    `None` cuando el enlace no trae frontera que atar: no poder medir no es
+    refutar.
+    """
+
+    formato = str(datos.get("formato", ""))
+    if formato != FORMATO_ROTACION:
+        return False, (
+            "rotacion | REFUTA | el certificado declara %s y solo un %s ata una sucesion"
+            % (formato or "sin formato", FORMATO_ROTACION)
+        )
+    declarada = str(datos.get("desde", ""))
+    if declarada != desde.hex():
+        return False, (
+            "rotacion | REFUTA | la declara %s y el eslabon %d lo firma %s"
+            % (declarada[:12], enlace, desde.hex()[:12])
+        )
+    relevo = str(datos.get("hacia", ""))
+    if relevo != hacia.hex():
+        return False, (
+            "rotacion | REFUTA | entrega a %s y el eslabon %d lo firma %s"
+            % (relevo[:12], enlace + 1, hacia.hex()[:12])
+        )
+    if desde == hacia:
+        return False, (
+            "rotacion | REFUTA | una clave no se releva a si misma | %s en los dos extremos"
+            % desde.hex()[:12]
+        )
+    if not frontera or not nodo:
+        return None, (
+            "rotacion | sin medir | el enlace %d no trae pagina: no hay frontera que atar" % enlace
+        )
+    if str(datos.get("nodo", "")) != nodo:
+        return False, (
+            "rotacion | REFUTA | ata el nodo %s y este enlace entrega %s"
+            % (str(datos.get("nodo", "")) or "sin nodo", nodo)
+        )
+    atada = str(datos.get("frontera", ""))
+    if atada != frontera:
+        return False, (
+            "rotacion | REFUTA | ata la frontera %s y este enlace entrega %s"
+            % (atada[:12], frontera[:12])
+        )
+    mensaje = _mensaje_rotacion(datos)
+    firma = bytes.fromhex(str(datos.get("firma", "")))
+    if verificar_firma(mensaje, firma, desde):
+        return True, (
+            "rotacion | declarada | %s -> %s | nodo %s | frontera %s | fecha %s"
+            % (
+                desde.hex()[:12],
+                hacia.hex()[:12],
+                nodo,
+                frontera[:12],
+                str(datos.get("fecha", "")) or "sin declarar",
+            )
+        )
+    if verificar_firma(mensaje, firma, hacia):
+        return False, (
+            "rotacion | REFUTA | la firma la puso %s, el relevo: una clave no se corona a si misma"
+            % hacia.hex()[:12]
+        )
+    return False, (
+        "rotacion | REFUTA | la firma no coteja con %s, la clave que se va | %d bytes firmados"
+        % (desde.hex()[:12], len(mensaje))
+    )
+
+
 def _extremo(recibo: Dict[str, object], lado: str) -> Tuple[str, str]:
     """`(nodo, digest)` del extremo, con el digest **recalculado** de la pagina.
 
@@ -1125,6 +1269,7 @@ def verificar_cadena(
     reglas: Sequence[str],
     firmas: Sequence[Optional[bytes]],
     claves: Sequence[Optional[bytes]],
+    rotaciones: Sequence[Optional[Dict[str, object]]] = (),
 ) -> Tuple[int, List[str]]:
     """Componer es asociativo a n saltos; verificar una cadena de entregas, tambien.
 
@@ -1135,13 +1280,19 @@ def verificar_cadena(
     eslabon intacto no absuelve al anterior ni al siguiente. Con claves publicas
     mide ademas la cardinalidad de la autoria —`autoria | k claves en m
     eslabones`—, que es lo que separa una cadena de dos manos de la de un solo
-    auditor firmando dos veces.
+    auditor firmando dos veces. Y si el enlace trae un certificado de rotacion,
+    mide que la clave que se va lo firme y que ate **la frontera de este
+    enlace**: `rotacion | declarada`. La rotacion es opcional y no cambia una
+    sola linea del informe cuando falta.
 
     QUE NO MIDE. Que el eslabon k contenga la transformacion que el eslabon k+1
     supone: eso se mide regla a regla dentro de cada eslabon. Y no cuenta los
     tramos que un eslabon no declara: un recibo que se salta dos saltos en uno
     declara uno, y el que lo declara es el emisor. Tampoco mide que dos claves
-    distintas esten en dos manos distintas: cuenta identidades, no partes.
+    distintas esten en dos manos distintas: cuenta identidades, no partes. Ni la
+    fecha de la rotacion: el recibo no trae reloj, asi que la fecha la declara el
+    firmante y se publica como declarada. La rotacion acredita **quien releva a
+    quien**, no cuando.
 
     EL PUNTO CIEGO, ACOTADO. La frontera compara **nombre y bytes** del nodo
     compartido, asi que un salto omitido que cambiara un byte no pasa por continuo
@@ -1169,6 +1320,8 @@ def verificar_cadena(
     previo: Optional[Tuple[str, str]] = None
     rotas = 0
     vacuas = 0
+    rotaciones_rotas = 0
+    rotaciones_sin_medir = 0
     for indice, datos in enumerate(recibos):
         tramos = datos.get("tramos")
         cuenta = len(tramos) if isinstance(tramos, list) else 0
@@ -1224,6 +1377,22 @@ def verificar_cadena(
                 lineas.append(
                     "frontera de cadena | continua | %s | %s" % (origen[0], origen[1][:12])
                 )
+            certificado = rotaciones[indice - 1] if rotaciones else None
+            if certificado is not None:
+                saliente, entrante = claves[indice - 1], claves[indice]
+                if saliente is None or entrante is None:
+                    raise EntradaInvalida(
+                        "el enlace %d trae rotacion y le falta la clave de un extremo:"
+                        " sin clave publica no hay firma que cotejar" % indice
+                    )
+                sostiene, linea_rotacion = _medir_rotacion(
+                    certificado, saliente, entrante, origen[0], previo[1], indice
+                )
+                lineas.append(linea_rotacion)
+                if sostiene is False:
+                    rotaciones_rotas += 1
+                elif sostiene is None:
+                    rotaciones_sin_medir += 1
         previo = destino
     if rotas:
         peor = "frontera_rota"
@@ -1234,7 +1403,17 @@ def verificar_cadena(
         peor = max(concluidos, key=_rango) if concluidos else "intacta"
         if vacuas and _rango(peor) < _rango("no_medida"):
             peor = "no_medida"
-        if 1 in codigos and peor in SOSTIENEN:
+        if rotaciones_sin_medir and _rango(peor) < _rango("no_medida"):
+            peor = "no_medida"
+        # Un relevo que no lo firma quien se va es una suplantacion declarada: el
+        # escalon ya existe en `UBICACION.md` §4 y no se inventa uno nuevo.
+        if rotaciones_rotas and _rango(peor) < _rango("suplantada"):
+            peor = "suplantada"
+        # Los dos escalones se aplican por rango y no por pertenencia: un veredicto
+        # leve que tape uno peor es el falso verde en la direccion peligrosa. Un
+        # eslabon refutado (RC 1) sube el agregado hasta `divergente` aunque la
+        # rotacion ya lo hubiera dejado en `suplantada`.
+        if 1 in codigos and _rango(peor) < _rango("divergente"):
             peor = "divergente"
     lineas.append(
         "cadena | %d eslabones | %d enlace(s) | %d sin medir | veredicto %s | sostiene %s"
@@ -1274,15 +1453,23 @@ def verificar_cadena(
                 % _cuenta(len(con_clave) - len(identidades), "clave", "claves")
             )
         lineas.append(" | ".join(partes))
+    if any(rotaciones):
+        # La rotacion no hereda el limite de la autoria: dice una cosa distinta y
+        # la dice con otra firma, asi que se acota aparte.
+        lineas.append(
+            "limite | la rotacion la firma la clave que se va y ata la frontera de su enlace:"
+            " acredita quien releva a quien, no que la fecha declarada sea cierta —el recibo"
+            " no trae reloj— ni que las dos claves esten en manos distintas"
+        )
     lineas.append(
         "limite | la cadena mide el nodo compartido —nombre y bytes—: refuta el salto"
         " omitido que cambiara un byte y el que renombrado no encaja; es ciega solo"
         " cuando la pagina y el nombre coinciden, y no cuenta los tramos que un"
         " eslabon no declara"
     )
-    if rotas or 1 in codigos:
+    if rotas or rotaciones_rotas or 1 in codigos:
         return 1, lineas
-    if vacuas or 3 in codigos:
+    if vacuas or rotaciones_sin_medir or 3 in codigos:
         return 3, lineas
     return 0, lineas
 
@@ -1344,7 +1531,29 @@ def _main_cadena(argumentos: Sequence[str]) -> int:
             posicion += 1
     claves: List[Optional[bytes]] = [None] * len(rutas)
     firmas: List[Optional[bytes]] = [None] * len(rutas)
+    rotaciones: List[Optional[Dict[str, object]]] = []
     try:
+        if "--rotacion" in argumentos:
+            if "--clave" not in argumentos:
+                print(
+                    "entrada-invalida | --rotacion exige --clave y --firma: una rotacion sin"
+                    " clave publica no se coteja y se leeria como declarada"
+                )
+                return 2
+            rutas_rotacion = _lista(argumentos, "--rotacion")
+            if len(rutas_rotacion) != len(rutas) - 1:
+                print(
+                    "entrada-invalida | se traen %d rotacion(es) para %d enlace(s): una por enlace"
+                    " y en orden, o `-` donde el enlace no declare relevo"
+                    % (len(rutas_rotacion), len(rutas) - 1)
+                )
+                return 2
+            for indice, ruta in enumerate(rutas_rotacion):
+                if ruta == "-":
+                    rotaciones.append(None)
+                    continue
+                with open(ruta, "r", encoding="utf-8") as flujo:
+                    rotaciones.append(_leer_rotacion(_json.load(flujo), indice + 1))
         if "--clave" in argumentos:
             rutas_clave = _lista(argumentos, "--clave")
             rutas_firma = _lista(argumentos, "--firma")
@@ -1368,7 +1577,7 @@ def _main_cadena(argumentos: Sequence[str]) -> int:
             if not isinstance(datos, dict):
                 raise EntradaInvalida("%s no trae un objeto JSON" % ruta)
             recibos.append(datos)
-        codigo, lineas = verificar_cadena(recibos, reglas, firmas, claves)
+        codigo, lineas = verificar_cadena(recibos, reglas, firmas, claves, rotaciones)
     except EntradaInvalida as fallo:
         print("entrada-invalida | %s" % fallo)
         return 2
@@ -1399,6 +1608,7 @@ def main(argv: Sequence[str]) -> int:
             " [--nombre F] [--regla F ...] [--exigir-regla] [--clave R.pub --firma R.firma]"
             "\n     verificar_recibo_externo.py --cadena R1.json,R2.json[,R3.json ...]"
             " [--regla F ...] [--clave P1.pub,P2.pub --firma F1,F2]"
+            " [--rotacion rot1.json[,-]]"
         )
         return 2
     ruta = argumentos[argumentos.index("--recibo") + 1]
