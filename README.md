@@ -220,6 +220,58 @@ sells.
 
 ---
 
+## Public catalog — one command per instrument
+
+These are separate public repositories, all measured `PUBLIC` on GitHub. Every command below was
+run before it was published and returned `RC 0` with its own usage printed. `uvx` is handed the full
+`git+https` URL because **none of these packages is on PyPI**: a bare package name would resolve to
+somebody else's code or to nothing, and a command that only works on the author's machine is not a
+command.
+
+```bash
+uvx --from git+https://github.com/alexisromtz-lab/fsm-ledger-guard       fsm-ledger-guard       --help
+uvx --from git+https://github.com/alexisromtz-lab/git-complement-audit   git-complement-audit   --help
+uvx --from git+https://github.com/alexisromtz-lab/test-ordinal-ratchet   test-ordinal-ratchet   --help
+uvx --from git+https://github.com/alexisromtz-lab/merge-lattice-governor merge-lattice-governor --help
+uvx --from git+https://github.com/alexisromtz-lab/red-green-sandbox     redgreen-sandbox       --help
+```
+
+The fifth line carries two different names on purpose — the distribution is `red-green-sandbox`
+and the executable is `redgreen-sandbox` — and `uvx` says so when the names disagree instead of
+failing quietly. A sixth piece, [`ts-py-anchor-guard`](https://github.com/alexisromtz-lab/ts-py-anchor-guard),
+is deliberately absent from this block: its `pyproject.toml` declares no `[project.scripts]`, so it
+is a GitHub Action whose exit codes are the contract, not a CLI. It is declared here rather than
+given a `uvx` line that would break on paste.
+
+| Repository | The question it answers |
+|---|---|
+| [`fsm-ledger-guard`](https://github.com/alexisromtz-lab/fsm-ledger-guard) | Does a financial state machine conserve its balance, or is there a cycle that leaks it? |
+| [`git-complement-audit`](https://github.com/alexisromtz-lab/git-complement-audit) | Which paths does git keep outside `HEAD`, before `worktree prune` or `gc --prune` destroys them? |
+| [`test-ordinal-ratchet`](https://github.com/alexisromtz-lab/test-ordinal-ratchet) | Do two tests overwrite each other's name, and how much inherited debt is nobody seeing? |
+| [`merge-lattice-governor`](https://github.com/alexisromtz-lab/merge-lattice-governor) | In what exact order do branches land under prefix solvency? |
+| [`red-green-sandbox`](https://github.com/alexisromtz-lab/red-green-sandbox) | Does the patch resolve the issue (`RC != 0` → `RC == 0`) without mutating the exam? |
+
+## The census — what the instrument says about itself
+
+[`panel-de-estado.md`](./panel-de-estado.md) is a **dated cut**, not a live state: 50 repositories on
+one machine, each with its three frontiers measured separately — `sucio` (tree vs `HEAD`),
+`sin_empujar` (`HEAD` vs its upstream) and `sin_fusionar` (`HEAD` vs `origin/main`) — plus the table
+of limits and the one command that reproduces the cut. When a frontier cannot be measured the row
+says `NO_MEDIDO` and the panel counts it in its own column: **an absent reference is never collapsed
+to zero**, which is the failure mode the whole toolkit audits in others.
+
+The cut at `2026-11-29T06:57:30Z` returns **RC 1**, and that return code is the product: **31**
+repositories clean and **19** that are not — **4** with only a dirty tree, **8** with confirmed work
+not yet integrated and **8** with some frontier unmeasured, where one row lands in two counts on
+purpose because it measures two different things: the panel's counters are **not disjoint**, and the
+panel says so. A panel reporting `limpio` for all 50 would be a false green, not a census.
+
+Four of those frontiers closed in the same cycle; the panel names them with their `HEAD` —
+`fsm-ledger-guard` `e2e33a4`, `litellm-ttl` `4cd2b3f0`, `red-green-sandbox` `d15e649` and
+`la-auditora` `77664d9`, all four at `sucio 0 | sin_empujar 0 | sin_fusionar 0`. Private
+repositories in that population are published as `repo-NN` aliases with their branch names withheld:
+the census is reproducible without turning someone's working inventory into public text.
+
 ## Piece 1 · `pre-write-gate` (A2.1) — does this write have the right to happen?
 
 A gate that runs **before** writing: it does not measure the result, it measures whether the write is authorized.

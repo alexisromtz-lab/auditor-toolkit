@@ -195,6 +195,62 @@
     </li>
   </ul>
 
+  <h2>El catálogo: cinco instrumentos, un comando cada uno</h2>
+  <p>
+    Lo que cobro no es una promesa de calidad: es <b>este</b> código, ejecutable sin clonar y sin
+    <code>pip install</code>. Las cinco líneas de abajo se corrieron antes de publicarse y las cinco
+    devolvieron <code>RC 0</code> con su uso impreso. Ninguna de estas herramientas está en PyPI, así
+    que <code>uvx</code> lleva el <code>git+https</code> completo: es la única forma de que el comando
+    signifique lo mismo para quien lo lee que para quien lo corre.
+  </p>
+  <pre><code>uvx --from git+https://github.com/alexisromtz-lab/fsm-ledger-guard       fsm-ledger-guard       --help
+uvx --from git+https://github.com/alexisromtz-lab/git-complement-audit   git-complement-audit   --help
+uvx --from git+https://github.com/alexisromtz-lab/test-ordinal-ratchet   test-ordinal-ratchet   --help
+uvx --from git+https://github.com/alexisromtz-lab/merge-lattice-governor merge-lattice-governor --help
+uvx --from git+https://github.com/alexisromtz-lab/red-green-sandbox     redgreen-sandbox       --help</code></pre>
+  <p class="aviso-copia">-> cinco veces RC 0   ·   uso impreso por cada binario   ·   la quinta lleva dos nombres a propósito:
+     el paquete se llama red-green-sandbox y el ejecutable redgreen-sandbox, y uvx lo dice en vez de fallar en silencio.</p>
+  <ul>
+    <li><b>fsm-ledger-guard</b> — ¿la máquina de estados de tu ledger conserva el saldo, o hay un ciclo que lo fuga?</li>
+    <li><b>git-complement-audit</b> — ¿qué rutas guarda git fuera de <code>HEAD</code>, antes de que
+        <code>worktree prune</code> o <code>gc --prune</code> las destruyan?</li>
+    <li><b>test-ordinal-ratchet</b> — ¿dos pruebas se pisan el nombre, y cuánta deuda heredada hay que nadie ve?</li>
+    <li><b>merge-lattice-governor</b> — ¿en qué orden exacto aterrizan las ramas bajo solvencia por prefijo?</li>
+    <li><b>red-green-sandbox</b> — ¿el parche resuelve el issue (<code>RC != 0</code> → <code>RC == 0</code>)
+        sin mutar el examen?</li>
+  </ul>
+  <p>
+    El sexto, <a href="https://github.com/alexisromtz-lab/ts-py-anchor-guard">ts-py-anchor-guard</a>, no
+    aparece en esa lista por una razón medida: su <code>pyproject.toml</code> no declara
+    <code>[project.scripts]</code> —se usa como GitHub Action, con los códigos de salida como contrato—.
+    Lo declaro aquí en vez de inventarle una línea de <code>uvx</code> que fallaría al copiarla.
+  </p>
+
+  <h2>El censo: lo que el instrumento dice de sí mismo</h2>
+  <p>
+    <a href="https://github.com/alexisromtz-lab/auditor-toolkit/blob/main/panel-de-estado.md">panel-de-estado.md</a>
+    es un corte <b>fechado</b>, no un estado vivo: 50 repositorios de una máquina, cada uno con sus tres
+    fronteras medidas por separado — <code>sucio</code> (árbol contra <code>HEAD</code>),
+    <code>sin_empujar</code> (<code>HEAD</code> contra su upstream) y <code>sin_fusionar</code>
+    (<code>HEAD</code> contra <code>origin/main</code>) —, más una tabla de límites y el comando que
+    reproduce el corte. Cuando una frontera no se puede medir, la fila dice <code>NO_MEDIDO</code> y el
+    panel cuenta esa fila aparte: una ausencia de referencia nunca se colapsa a cero.
+  </p>
+  <p>
+    El corte del <code>2026-11-29T06:57:30Z</code> devuelve <b>RC 1</b>, y ese RC es el producto:
+    <b>31</b> repositorios limpios y <b>19</b> que no lo están — <b>4</b> con sólo el árbol sucio,
+    <b>8</b> con commits confirmados sin integrar y <b>8</b> con alguna frontera sin medir, donde una
+    fila cae en dos cuentas a propósito porque mide dos cosas: los contadores del panel <b>no son
+    disjuntos</b> y el panel lo declara. Un panel que dijera <code>limpio</code> sobre los 50 sería un
+    verde falso, no un censo. Cuatro de esas fronteras se cerraron en el mismo ciclo y están nombradas
+    en el panel con su <code>HEAD</code>:
+    <code>fsm-ledger-guard</code> <code>e2e33a4</code>,
+    <code>litellm-ttl</code> <code>4cd2b3f0</code>,
+    <code>red-green-sandbox</code> <code>d15e649</code> y
+    <code>la-auditora</code> <code>77664d9</code> — las cuatro en <code>sucio 0 | sin_empujar 0 |
+    sin_fusionar 0</code>.
+  </p>
+
   <h2>Antes de pedir nada: mira cómo se entrega</h2>
   <p>
     La disciplina que cobro está publicada como cápsula ejecutable: seis archivos, un comando,
