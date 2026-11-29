@@ -213,7 +213,8 @@ env -i PATH="$PATH" python3 -B verificar_recibo_externo.py --recibo recibo.json 
   <p>
     Ese recibo mide un sujeto. Este mide una <b>cadena</b> sobre un tercero: tres etiquetas
     consecutivas de <code>psf/requests</code>, ninguna emitida pensando en mí, soldadas por el nodo
-    que comparten. Nueve archivos y su LEEME en
+    que comparten —y la segunda clave <b>relevó</b> a la primera, porque la primera firmó el
+    traspaso—. Diez archivos y su LEEME en
     <a href="https://github.com/alexisromtz-lab/auditor-toolkit/tree/main/verificacion-cadena-requests">verificacion-cadena-requests/</a>
     —procedencia, comando, salida y lo que no prueba—: nada que instalar, ningún otro proyecto que
     clonar, y el mismo comando <code>env -i</code>.
@@ -221,14 +222,17 @@ env -i PATH="$PATH" python3 -B verificar_recibo_externo.py --recibo recibo.json 
   <pre><code>cd verificacion-cadena-requests
 env -i PATH="$PATH" python3 -B verificar_recibo_externo.py \
     --cadena R1.json,R2.json --clave R1.pub,R2.pub --firma R1.firma,R2.firma \
-    --regla regla-v2.32.0-v2.32.1.txt --regla regla-v2.32.1-v2.32.2.txt</code></pre>
-  <p class="aviso-copia">-> cierra   ·   RC 0   ·   frontera de cadena | continua | v2.32.1 | 73588f1c1f46   ·   autoria | 2 claves en 2 eslabones</p>
+    --regla regla-v2.32.0-v2.32.1.txt --regla regla-v2.32.1-v2.32.2.txt \
+    --rotacion rotacion-v2.32.1.json</code></pre>
+  <p class="aviso-copia">-> cierra   ·   RC 0   ·   frontera de cadena | continua | v2.32.1 | 73588f1c1f46   ·   rotacion | declarada   ·   autoria | 2 claves en 2 eslabones</p>
   <p>
     Un nibble cambiado dentro de una firma —con su longitud intacta— deja la cadena en
     <code>divergente | sostiene no</code> y RC 1; una firma cuya longitud ya no cuadra se rechaza
     como ilegible, RC 2, en vez de pasar por buena. Las dos claves son distintas, y aun así eso
     acredita <b>dos firmas</b>, no dos partes independientes: ese límite va impreso al pie de cada
-    corrida, con la verdad del origen incluida.
+    corrida, con la verdad del origen incluida. El relevo añade una frase más y su propio límite: la
+    firma de la clave que se va acredita <b>quién releva a quién</b> y sobre qué frontera, no la fecha
+    —los recibos no traen reloj— ni que las dos claves estén en manos distintas.
   </p>
   <p class="en">
     Código y escaparate completo:

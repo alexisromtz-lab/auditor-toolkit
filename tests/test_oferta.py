@@ -16,11 +16,13 @@ PAGINA = REPO_ROOT / "oferta.html"
 PLANTILLAS = REPO_ROOT / ".github" / "ISSUE_TEMPLATE"
 CAPSULA = REPO_ROOT / "verificacion-cadena-requests"
 
-#: Los nueve archivos que el comprador copia para correr la cadena. Las tres
+#: Los diez archivos que el comprador copia para correr la cadena. Las tres
 #: paginas no viajan: las filas van dentro del recibo y el digest se recalcula.
-NUEVE = ("R1.json", "R1.pub", "R1.firma", "R2.json", "R2.pub", "R2.firma",
-         "regla-v2.32.0-v2.32.1.txt", "regla-v2.32.1-v2.32.2.txt",
-         "verificar_recibo_externo.py")
+#: El decimo es el relevo: sin el, la pagina prometeria una sucesion de claves
+#: que el comando que ofrece no mide.
+DIEZ = ("R1.json", "R1.pub", "R1.firma", "R2.json", "R2.pub", "R2.firma",
+        "regla-v2.32.0-v2.32.1.txt", "regla-v2.32.1-v2.32.2.txt",
+        "rotacion-v2.32.1.json", "verificar_recibo_externo.py")
 
 
 class TestPuertaDeSolicitud(unittest.TestCase):
@@ -62,7 +64,7 @@ class TestPuertaDeSolicitud(unittest.TestCase):
         cadena = [bloque for bloque in bloques if "--cadena" in bloque]
         self.assertEqual(len(cadena), 1, "la pagina no ofrece la cadena ejecutable")
         nombres = set(re.findall(r"\b[\w.-]+\.(?:json|pub|firma|txt|py)\b", cadena[0]))
-        self.assertEqual(nombres, set(NUEVE), "la pagina ofrece otro juego de archivos")
+        self.assertEqual(nombres, set(DIEZ), "la pagina ofrece otro juego de archivos")
         for nombre in sorted(nombres):
             self.assertTrue((CAPSULA / nombre).is_file(), f"la pagina nombra {nombre} y no esta")
 
