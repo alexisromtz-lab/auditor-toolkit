@@ -263,18 +263,22 @@ the whole toolkit audits in others.
 
 Most dashboards call a repository clean when `git status` is empty, even when its CI is switched off.
 This one cannot: `limpio` requires `sucio = sin_empujar = sin_fusionar = 0` **and** `ci = VERDE`. The
-cut at `2026-11-30T02:31:31Z` returns **RC 1** — **23** repositories clean, CI split **36 VERDE ·
-5 ROJO · 11 NO_MEDIDO** — and the proof that the fourth frontier is not decoration is a row that did
+cut at `2026-11-30T03:07:14Z` returns **RC 1** — **23** repositories clean, CI split **36 VERDE ·
+4 ROJO · 12 NO_MEDIDO** — and the proof that the fourth frontier is not decoration is a row that did
 not move: `litellm-ttl` sat at `4cd2b3f0811c` in the previous cut and was published `limpio`; at the
 same commit, with the same three git frontiers at `0`, it now publishes `sin medir (ci)` because its
-trunk has no code runs to look at. Three rows land in that position — `0 | 0 | 0` and no measured CI —
-plus `litellm-ttl` makes four. One public repository is worth the whole exercise: nothing about it
-changed, and the verdict flipped from clean to unknown, which is what a measurement is for.
+trunk has no code runs to look at. Five rows land in that position — `0 | 0 | 0` and no measured CI —
+two because their repository declares no workflow at all, two because the trunk carries no code run,
+and one because the API did not answer in this cut. One public repository is worth the whole
+exercise: nothing about it changed, and the verdict flipped from clean to unknown, which is what a
+measurement is for.
 
-The five red trunks are all real `failure` conclusions, not cancellations, and four of them are a
-`ci-fail-closed` gate failing closed on purpose rather than a dead runner. Private repositories in
-the population are published as `repo-NN` aliases with their branches withheld: the census is
-reproducible without turning someone's working inventory into public text.
+The red trunks are real and the row carries the receipt: `1 rojas de 1` and `5 rojas de 5`, counted
+against the runs that actually completed. The frontier calls a trunk red on any failing, cancelled
+or never-started conclusion, and it does not confuse failure with silence — a trunk with no run is
+`NO_MEDIDO`, never `ROJO` and never `VERDE`. Private repositories in the population are published as
+`repo-NN` aliases with their branches withheld: the census is reproducible without turning someone's
+working inventory into public text.
 
 ## Piece 1 · `pre-write-gate` (A2.1) — does this write have the right to happen?
 
