@@ -250,19 +250,22 @@ de fallo que este toolkit audita en otros.
 
 Casi todos los tableros llaman limpio a un repositorio cuando `git status` está vacío, aunque su CI
 esté apagado. Éste no puede: `limpio` exige `sucio = sin_empujar = sin_fusionar = 0` **y**
-`ci = VERDE`. El corte del `2026-11-30T02:31:31Z` devuelve **RC 1** — **23** repositorios limpios y el
-CI repartido en **36 VERDE · 5 ROJO · 11 NO_MEDIDO** —, y la prueba de que la cuarta frontera no es
+`ci = VERDE`. El corte del `2026-11-30T03:07:14Z` devuelve **RC 1** — **23** repositorios limpios y el
+CI repartido en **36 VERDE · 4 ROJO · 12 NO_MEDIDO** —, y la prueba de que la cuarta frontera no es
 adorno es una fila que no se movió: `litellm-ttl` estaba en `4cd2b3f0811c` en el corte anterior y se
 publicaba `limpio`; en el mismo commit, con las tres fronteras de git en `0`, hoy se publica
-`sin medir (ci)` porque su tronco no tiene corridas de código que mirar. Tres filas más caen en esa
-posición —`0 | 0 | 0` y el CI sin medir—: cuatro en total. Un repositorio público vale por todo el
-ejercicio: nada cambió en él y el veredicto pasó de limpio a desconocido, que es para lo que sirve una
-medición.
+`sin medir (ci)` porque su tronco no tiene corridas de código que mirar. Cinco filas caen en esa
+posición —`0 | 0 | 0` y el CI sin medir—: dos porque el repositorio no declara ningún workflow, dos
+porque el tronco no lleva corrida de código, y una porque la API no respondió en este corte. Un
+repositorio público vale por todo el ejercicio: nada cambió en él y el veredicto pasó de limpio a
+desconocido, que es para lo que sirve una medición.
 
-Los cinco troncos rojos son `failure` reales, no cancelaciones, y cuatro de ellos los produce un gate
-`ci-fail-closed` que falla cerrado a propósito, no un runner muerto. Los repositorios privados de la
-población se publican como alias `repo-NN` y con su rama retenida: el censo se puede reproducir sin
-convertir el inventario de trabajo de nadie en texto público.
+Los troncos rojos son reales y la fila lleva el recibo: `1 rojas de 1` y `5 rojas de 5`, contadas
+sobre las corridas que de verdad se completaron. La frontera enrojece un tronco ante cualquier
+conclusión de fallo, cancelación o arranque fallido, y no confunde el fallo con el silencio: un tronco
+sin corridas dice `NO_MEDIDO`, nunca `ROJO` ni `VERDE`. Los repositorios privados de la población se
+publican como alias `repo-NN` y con su rama retenida: el censo se puede reproducir sin convertir el
+inventario de trabajo de nadie en texto público.
 
 ## Pieza 1 · `pre-write-gate` (A2.1) — ¿esta escritura tiene derecho a ocurrir?
 

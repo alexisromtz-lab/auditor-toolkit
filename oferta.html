@@ -248,17 +248,21 @@ uvx --from git+https://github.com/alexisromtz-lab/red-green-sandbox     redgreen
     La mayoría de los tableros llama limpio a un repositorio cuando <code>git status</code> está
     vacío, aunque su CI esté apagado. Éste no puede: <code>limpio</code> exige las tres fronteras de
     git en <code>0</code> <b>y</b> <code>ci = VERDE</code>. El corte del
-    <code>2026-11-30T02:31:31Z</code> devuelve <b>RC 1</b>: <b>23</b> repositorios limpios y el CI
-    repartido en <b>36 VERDE · 5 ROJO · 11 NO_MEDIDO</b>. La prueba de que la cuarta frontera no es
+    <code>2026-11-30T03:07:14Z</code> devuelve <b>RC 1</b>: <b>23</b> repositorios limpios y el CI
+    repartido en <b>36 VERDE · 4 ROJO · 12 NO_MEDIDO</b>. La prueba de que la cuarta frontera no es
     adorno es una fila que no se movió: <code>litellm-ttl</code> estaba en
     <code>4cd2b3f0811c</code> en el corte anterior y se publicaba <code>limpio</code>; en el mismo
     commit, con las tres fronteras de git en <code>0</code>, hoy se publica <code>sin medir
-    (ci)</code> porque su tronco no tiene corridas de código que mirar. Cuatro filas del censo están
-    en esa posición: <code>0 | 0 | 0</code> y ninguna CI medida.
+    (ci)</code> porque su tronco no tiene corridas de código que mirar. Cinco filas del censo están
+    en esa posición: <code>0 | 0 | 0</code> y ninguna CI medida — dos sin ningún workflow declarado,
+    dos sin corrida de código en el tronco y una porque la API no respondió en este corte.
   </p>
   <p>
-    Los cinco troncos rojos son <code>failure</code> reales, no cancelaciones, y cuatro de ellos los
-    produce un gate <code>ci-fail-closed</code> que falla cerrado a propósito. Los contadores del
+    Los troncos rojos son reales y la fila lleva el recibo: <code>1 rojas de 1</code> y
+    <code>5 rojas de 5</code>, contadas sobre las corridas que de verdad se completaron. La frontera
+    enrojece un tronco ante cualquier conclusión de fallo, cancelación o arranque fallido, y no
+    confunde el fallo con el silencio: un tronco sin corridas dice <code>NO_MEDIDO</code>, nunca
+    <code>ROJO</code> ni <code>VERDE</code>. Los contadores del
     panel <b>no son disjuntos</b> —una fila cae en dos cuentas porque mide dos cosas— y el panel lo
     declara en sus límites. Un panel que dijera <code>limpio</code> sobre los 52 sería un verde falso,
     no un censo.
