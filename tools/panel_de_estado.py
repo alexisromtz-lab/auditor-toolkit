@@ -36,11 +36,17 @@ sys.path.insert(0, str(INSTRUMENTO.parent))
 import estado_de_repos  # noqa: E402  (el token `NO_MEDIDO` se cita, no se copia)
 
 NO_MEDIDO = estado_de_repos.NO_MEDIDO
+CI_VERDE = estado_de_repos.CI_VERDE
+CI_ROJO = estado_de_repos.CI_ROJO
+FRONTERAS = estado_de_repos.FRONTERAS_GIT
 
-TOTAL = re.compile(r"^total \| (\d+) repositorios \| (\d+) con trabajo local \| (\d+) sin medir \| (\w+)$")
-FILA_COMPLETA = re.compile(r"^HEAD \w+ \| rama [^|]+ \| sucio (\w+) \| sin_empujar (\w+) \| "
-                           r"sin_fusionar (\w+) \| (.+)$")
-FILA_RESERVADA = re.compile(r"^sucio (\w+) \| sin_empujar (\w+) \| sin_fusionar (\w+) \| (.+)$")
+TOTAL = re.compile(r"^total \| (\d+) repositorios \| (\d+) con trabajo local \| (\d+) sin medir \| "
+                   r"(\d+) ci rojo \| (\d+) sin ci \| (\w+)$")
+_CAMPOS = (r"sucio (?P<sucio>\w+) \| sin_empujar (?P<sin_empujar>\w+) \| "
+           r"sin_fusionar (?P<sin_fusionar>\w+) \| ci (?P<ci>\w+(?: \([^)]*\))?) \| "
+           r"(?P<veredicto>.+)$")
+FILA_COMPLETA = re.compile(r"^HEAD \w+ \| rama [^|]+ \| " + _CAMPOS)
+FILA_RESERVADA = re.compile(r"^" + _CAMPOS)
 FILA_SIN_REPO = re.compile(r"^no es un repositorio git \| (\w+)$")
 
 # Medido el 2026-11-29 con `gh repo view --json visibility`: estos nombres son PUBLIC y ya
@@ -127,7 +133,10 @@ def redactar(salida: str, mapa: Dict[str, str]) -> str:
         if publicado != nombre:
             completa = FILA_COMPLETA.match(resto)
             if completa is not None:
-                resto = "sucio %s | sin_empujar %s | sin_fusionar %s | %s" % completa.groups()
+                campos = completa.groupdict()
+                resto = "sucio %s | sin_empujar %s | sin_fusionar %s | ci %s | %s" % (
+                    campos["sucio"], campos["sin_empujar"], campos["sin_fusionar"],
+                    campos["ci"], campos["veredicto"])
         filas.append("%s | %s" % (publicado, resto))
     return "\n".join(filas)
 
@@ -151,17 +160,19 @@ def _traer(rutas: List[Path]) -> Tuple[int, List[str]]:
     return len(rutas), fallidos
 
 
-def medir(raiz: Path, con_fetch: bool, nombres: bool = False) -> Dict[str, object]:
+def medir(raiz: Path, con_fetch: bool, nombres: bool = False, ci: str = "sin") -> Dict[str, object]:
     rutas = universo(raiz)
     if not rutas:
         raise SystemExit("el universo esta vacio: %s no tiene repositorios del predicado" % raiz)
     intentos, fallidos = _traer(rutas) if con_fetch else (0, [])
+    frontera = {"red": ["--con-ci"], "sin": ["--sin-red"]}.get(ci, ["--ci-fixture", str(ci)])
     proceso = subprocess.run(
-        [sys.executable, str(INSTRUMENTO)] + [str(ruta) for ruta in rutas],
+        [sys.executable, str(INSTRUMENTO)] + frontera + [str(ruta) for ruta in rutas],
         stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
     mapa = {ruta.name: ruta.name for ruta in rutas} if nombres else alias(rutas)
     return {
         "raiz": raiz,
+        "ci": ci,
         "blob": _git(PANEL.parent, "hash-object", str(INSTRUMENTO)) or "NO_MEDIDO",
         "head": _git(PANEL.parent, "rev-parse", "--short=12", "HEAD") or "NO_MEDIDO",
         "rama": _git(PANEL.parent, "rev-parse", "--abbrev-ref", "HEAD") or "NO_MEDIDO",
@@ -187,11 +198,26 @@ def rendir(medicion: Dict[str, object]) -> str:
         if medicion["con_fetch"] else "`git fetch` previo: no (el instrumento no hace red)"
     fallidos = ("" if not medicion["fallidos"]
                 else "\n- Remotos que no respondieron: %s." % ", ".join(sorted(medicion["fallidos"])))
-    return """# Panel de estado — tres fronteras
+    ci = str(medicion.get("ci") or "sin")
+    if ci == "red":
+        como_ci = ("Frontera de CI: medida con `gh api` contra el tronco de cada repositorio "
+                   "(red).")
+        sufijo = " --con-ci"
+    elif ci == "sin":
+        como_ci = ("Frontera de CI: **no medida** (`--sin-red`). Cada fila publica "
+                   "`ci NO_MEDIDO` y el RC no puede bajar de 3.")
+        sufijo = " --sin-red"
+    else:
+        como_ci = "Frontera de CI: medida desde la fixture `%s` (sin red)." % ci
+        sufijo = " --ci-fixture %s" % ci
+    reproducir = ("python3 tools/panel_de_estado.py --raiz %s --con-fetch%s"
+                  % (medicion["raiz"], sufijo))
+    return """# Panel de estado — cuatro fronteras
 
 **Instrumento:** `tools/estado_de_repos.py`, blob `%s`.
 **Arbol:** `%s` · rama `%s` · HEAD `%s`.
 **Medido:** `%s` (UTC) · %s.
+**%s**
 **Resultado:** RC %d · `%s`.
 
 Esta pagina es una **medicion fechada**, no un estado vivo. Los repositorios se mueven mientras
@@ -211,10 +237,46 @@ ejecutable del predicado:
 Reproducir la medicion completa (una linea, cero instalacion):
 
 ```bash
-python3 tools/panel_de_estado.py --raiz %s --con-fetch
+%s
 ```
 
 Anade `--nombres` para leer los nombres de **tu** maquina: lo que se publica aqui va redactado.
+
+## Las cuatro fronteras
+
+El trabajo recorre cuatro preguntas encadenadas, y cada una mide una cosa distinta:
+
+```text
+arbol de trabajo --sucio--> HEAD --sin_empujar--> @{u} --sin_fusionar--> origin/main --ci--> checks
+```
+
+- **`sucio`** — rutas sin adjudicar en el arbol de trabajo.
+- **`sin_empujar`** — commits en `HEAD` que el upstream remoto no tiene.
+- **`sin_fusionar`** — commits en `HEAD` que `origin/main` no tiene, aunque ya viajaran.
+- **`ci`** — si el commit de `origin/main` pasa sus propios checks.
+
+Una rama de trabajo puede publicarse a su propio remoto y seguir fuera del tronco: las dos
+primeras fronteras quedan en `0` y la tercera no. Esa es la razon de que existan las tres.
+
+## La cuarta frontera — `ci`
+
+Las tres primeras dicen si el trabajo existe y si llego al tronco; ninguna dice si el tronco
+pasa sus propios checks. Un repositorio puede estar limpio, empujado y fusionado con el CI
+apagado, y entonces nadie lo esta mirando. La cuarta frontera pregunta por las corridas del
+**commit de `origin/main`**:
+
+- `VERDE` — al menos un `success` entre las corridas completadas de eventos de codigo, ninguna
+  roja y ninguna en vuelo.
+- `ROJO` — alguna corrida completo en `failure`, `timed_out`, `cancelled`, `startup_failure`,
+  `action_required` o `stale`. Es un defecto confirmado: RC 1, con o sin trabajo local.
+- `NO_MEDIDO` — sin remoto de GitHub, sin workflows declarados, sin corridas de codigo en el
+  tronco, una corrida en vuelo, o la API no responde. **Se imprime `NO_MEDIDO`, nunca `VERDE`**:
+  tres fronteras de git en `0` con el CI sin mirar valen RC 3, no RC 0.
+
+Solo cuentan las corridas de eventos de codigo (`push`, `pull_request`, `merge_group`,
+`workflow_dispatch`, `schedule`, `workflow_call`). Un evento `dynamic` es el despliegue de
+Pages: su `cancelled` dice que un despliegue fue sustituido, no que un check fallara. Excluirlo
+no esconde un rojo: declara que coordenada se mide.
 
 ## Salida
 
@@ -231,8 +293,8 @@ Anade `--nombres` para leer los nombres de **tu** maquina: lo que se publica aqu
    instrumento cambia, los numeros de arriba dejaron de ser suyos.
 3. **`sucio` cuenta rutas, no bytes**, y una reescritura de historia del lado del servidor no
    aparece aqui.
-4. **No mide correccion.** Que un repositorio este limpio dice que su trabajo llego al tronco;
-   no dice que el trabajo sea bueno.
+4. **No mide correccion.** Que un repositorio este limpio dice que su trabajo llego al tronco y
+   que su CI paso; no dice que el trabajo sea bueno.
 5. **El panel no puede medirse a si mismo sin ensuciarse.** Se mide antes de escribirse, asi que
    su propia fila publica el estado **previo** al commit que lo publica: la fila
    `auditor-toolkit` de este corte no es la del lector. La sonda de la seccion anterior, corrida
@@ -241,10 +303,21 @@ Anade `--nombres` para leer los nombres de **tu** maquina: lo que se publica aqu
    conteo y pierde su nombre, su `HEAD` y su rama: la rama de un repositorio privado es el asunto
    que se esta trabajando. Los publicos conservan nombre y `HEAD`, porque el lector puede ir a
    verlos. El seudonimo `repo-NN` es estable entre cortes (orden alfabetico sobre el universo).
-   Para ver los nombres en tu propia maquina: `--nombres`.%s
+   Para ver los nombres en tu propia maquina: `--nombres`.
+7. **La frontera de CI la paga quien la pide.** Sale por `gh api` contra el remoto de cada
+   repositorio: sin red no hay medicion, y `--sin-red` publica las filas en `ci NO_MEDIDO` con
+   RC 3. Este corte declara arriba como la midio. Una corrida **en vuelo** tambien es
+   `NO_MEDIDO`: el veredicto espera a que termine.
+8. **Las cuentas del `total` se solapan.** `con trabajo local`, `sin medir`, `ci rojo` y
+   `sin ci` cuentan filas, no particiones: un repositorio con trabajo confirmado y una frontera
+   ciega aparece en dos, y uno sin CI aparece ademas en `sin medir` si sus tres fronteras de git
+   no se pudieron leer. La suma supera el numero de repositorios a proposito.
+9. **Una ruta que no es repositorio no es un cero.** Entra en la tabla como `NO_MEDIDO` y suma,
+   nunca se descarta: descartarla convertiria una ausencia de medicion en un denominador mas
+   corto.%s
 """ % (medicion["blob"], "auditor-toolkit", medicion["rama"], medicion["head"],
-       medicion["momento"], red, medicion["codigo"], total[-1].split("|", 1)[1].strip(),
-       medicion["raiz"], PROPIETARIO, predicado(medicion["raiz"]), medicion["raiz"],
+       medicion["momento"], red, como_ci, medicion["codigo"], total[-1].split("|", 1)[1].strip(),
+       medicion["raiz"], PROPIETARIO, predicado(medicion["raiz"]), reproducir,
        salida, fallidos)
 
 
@@ -263,11 +336,11 @@ def defectos(texto: str) -> List[str]:
     coincide = TOTAL.match(totales[0])
     if coincide is None:
         return ["la linea total no tiene la forma del instrumento"]
-    repositorios, locales, sin_medir = (int(grupo) for grupo in coincide.groups()[:3])
+    repositorios, locales, sin_medir, ci_rojo, sin_ci = (int(grupo) for grupo in coincide.groups()[:5])
     if repositorios != len(filas):
         problemas.append("%d filas y la linea total dice %d repositorios" % (len(filas), repositorios))
 
-    contados = {"locales": 0, "sin_medir": 0}
+    contados = {"locales": 0, "sin_medir": 0, "ci_rojo": 0, "sin_ci": 0}
     for linea in filas:
         if " | " not in linea:
             problemas.append("fila ilegible: %s" % linea)
@@ -277,7 +350,7 @@ def defectos(texto: str) -> List[str]:
         reservada = FILA_RESERVADA.match(resto)
         sin_repo = FILA_SIN_REPO.match(resto)
         if completa is not None or reservada is not None:
-            campos = (completa or reservada).groups()
+            campos = (completa or reservada).groupdict()
         elif sin_repo is not None:
             contados["sin_medir"] += 1
             if sin_repo.group(1) != NO_MEDIDO:
@@ -286,19 +359,32 @@ def defectos(texto: str) -> List[str]:
         else:
             problemas.append("fila ilegible: %s" % linea)
             continue
-        numeros = {frontera: (None if valor == NO_MEDIDO else int(valor))
-                   for frontera, valor in zip(("sucio", "sin_empujar", "sin_fusionar"), campos[:3])}
-        veredicto = campos[3]
-        # Los dos contadores del instrumento no son excluyentes: un repositorio con trabajo
+        numeros = {frontera: (None if campos[frontera] == NO_MEDIDO else int(campos[frontera]))
+                   for frontera in FRONTERAS}
+        ci = campos["ci"].split(" ", 1)[0]
+        veredicto = campos["veredicto"]
+        if ci not in (CI_VERDE, CI_ROJO, NO_MEDIDO):
+            problemas.append("%s: frontera de CI ilegible: %r" % (nombre, campos["ci"]))
+            ci = NO_MEDIDO
+        # Los contadores del instrumento no son excluyentes: un repositorio con trabajo
         # confirmado y una frontera ciega (`primer`: sucio 269, sin_empujar NO_MEDIDO) cuenta
         # en los dos. Contarlo una sola vez adelgaza `con trabajo local`.
         if any(valor is None for valor in numeros.values()):
             contados["sin_medir"] += 1
         if any(numeros.values()):
             contados["locales"] += 1
-        limpio = all(valor == 0 for valor in numeros.values())
+        if ci == CI_ROJO:
+            contados["ci_rojo"] += 1
+        if ci == NO_MEDIDO:
+            contados["sin_ci"] += 1
+        # Limpio no es «los tres contadores de git en cero»: es eso **y** el tronco en verde.
+        limpio = all(valor == 0 for valor in numeros.values()) and ci == CI_VERDE
         if (veredicto == "limpio") != limpio:
-            problemas.append("%s: veredicto %r con %s" % (nombre, veredicto, numeros))
+            problemas.append("%s: veredicto %r con %s y ci %s" % (nombre, veredicto, numeros, ci))
+        elif not limpio and ci == CI_ROJO and "ci rojo" not in veredicto:
+            problemas.append("%s: omite el CI rojo" % nombre)
+        elif not limpio and ci == NO_MEDIDO and "ci" not in veredicto:
+            problemas.append("%s: omite la frontera de CI" % nombre)
         elif not limpio and numeros["sin_fusionar"] and "sin fusionar" not in veredicto:
             problemas.append("%s: omite la frontera de fusion" % nombre)
         elif not limpio and numeros["sin_empujar"] and "sin empujar" not in veredicto:
@@ -310,6 +396,12 @@ def defectos(texto: str) -> List[str]:
     if contados["sin_medir"] != sin_medir:
         problemas.append("la linea total dice %d sin medir y las filas cuentan %d"
                          % (sin_medir, contados["sin_medir"]))
+    if contados["ci_rojo"] != ci_rojo:
+        problemas.append("la linea total dice %d ci rojo y las filas cuentan %d"
+                         % (ci_rojo, contados["ci_rojo"]))
+    if contados["sin_ci"] != sin_ci:
+        problemas.append("la linea total dice %d sin ci y las filas cuentan %d"
+                         % (sin_ci, contados["sin_ci"]))
     return problemas
 
 
@@ -370,15 +462,19 @@ def self_test() -> int:
         return 1
 
     texto = rendir({
-        "raiz": raiz, "blob": "0" * 40, "head": "0" * 12, "rama": "main",
+        "raiz": raiz, "blob": "0" * 40, "head": "0" * 12, "rama": "main", "ci": "red",
         "momento": "2026-01-01T00:00:00Z", "con_fetch": False, "intentos": 0,
         "fallidos": [], "codigo": 0, "error": "",
         "salida": ("propio | HEAD abc123456789 | rama main | sucio 0 | sin_empujar 0 | "
-                   "sin_fusionar 0 | limpio\nsuelto | HEAD abc123456789 | rama main | sucio 0 | "
-                   "sin_empujar NO_MEDIDO | sin_fusionar NO_MEDIDO | sin medir (viaje/fusión)\n"
+                   "sin_fusionar 0 | ci VERDE (1 en success de 1) | limpio\n"
+                   "suelto | HEAD abc123456789 | rama main | sucio 0 | sin_empujar NO_MEDIDO | "
+                   "sin_fusionar NO_MEDIDO | ci NO_MEDIDO (sin tronco) | "
+                   "sin medir (viaje/fusión/ci)\n"
                    "mixto | HEAD abc123456789 | rama main | sucio 4 | sin_empujar NO_MEDIDO | "
-                   "sin_fusionar 2 | sin medir (viaje) y sin fusionar y sucio\n"
-                   "total | 3 repositorios | 1 con trabajo local | 2 sin medir | pendiente"),
+                   "sin_fusionar 2 | ci ROJO (1 rojas de 1) | "
+                   "sin medir (viaje) y ci rojo y sin fusionar y sucio\n"
+                   "total | 3 repositorios | 1 con trabajo local | 2 sin medir | 1 ci rojo | "
+                   "1 sin ci | pendiente"),
     })
     if defectos(texto):
         print("SELF-TEST | el panel de referencia no pasa su propio lector: %r" % (defectos(texto),))
@@ -389,13 +485,14 @@ def self_test() -> int:
         print("SELF-TEST | alias no es estable ni respeta los publicos: %r" % (mapa,))
         return 1
     reservada = redactar("zeta | HEAD abc123456789 | rama worker/secreto | sucio 3 | "
-                         "sin_empujar 1 | sin_fusionar 1 | sin empujar y sin fusionar y sucio",
-                         mapa)
-    if "HEAD" in reservada or "worker/secreto" in reservada or "sucio 3" not in reservada:
+                         "sin_empujar 1 | sin_fusionar 1 | ci VERDE (2 en success de 2) | "
+                         "sin empujar y sin fusionar y sucio", mapa)
+    if "HEAD" in reservada or "worker/secreto" in reservada or "sucio 3" not in reservada \
+            or "ci VERDE (2 en success de 2)" not in reservada:
         print("SELF-TEST | la redaccion no borro HEAD y rama, o se llevo el conteo: %r" % reservada)
         return 1
     fuga = ("## Salida\n\n```text\nalfa | HEAD abc123456789 | rama main | sucio 0 | "
-            "sin_empujar 0 | sin_fusionar 0 | limpio\n```\n")
+            "sin_empujar 0 | sin_fusionar 0 | ci VERDE (1 en success de 1) | limpio\n```\n")
     if fugas(fuga, ["zeta", "alfa"]) != ["alfa"] or fugas(redactar(fuga, mapa), ["zeta", "alfa"]) != []:
         print("SELF-TEST | el lector de fugas no distingue lo publicado: %r"
               % (fugas(fuga, ["zeta", "alfa"]),))
@@ -403,19 +500,27 @@ def self_test() -> int:
 
     mutants = {
         "una fila limpia con un conteo": texto.replace("sucio 0 | sin_empujar 0 | "
-                                                        "sin_fusionar 0 | limpio",
-                                                        "sucio 0 | sin_empujar 0 | sin_fusionar 3 | limpio"),
+                                                        "sin_fusionar 0 | ci VERDE "
+                                                        "(1 en success de 1) | limpio",
+                                                        "sucio 0 | sin_empujar 0 | sin_fusionar 3 | "
+                                                        "ci VERDE (1 en success de 1) | limpio"),
+        "un limpio con el CI sin medir": texto.replace(
+            "ci VERDE (1 en success de 1) | limpio",
+            "ci NO_MEDIDO (sin corridas de codigo en el tronco) | limpio"),
         "un total que no cuadra": texto.replace("3 repositorios | 1 con trabajo local",
                                                 "4 repositorios | 1 con trabajo local"),
         "un sin medir contado como limpio": texto.replace(
-            "sin_fusionar NO_MEDIDO | sin medir (viaje/fusión)",
-            "sin_fusionar 0 | limpio"),
+            "sin_fusionar NO_MEDIDO | ci NO_MEDIDO (sin tronco) | sin medir (viaje/fusión/ci)",
+            "sin_fusionar 0 | ci VERDE (1 en success de 1) | limpio"),
         "un trabajo confirmado contado solo como ciego": texto.replace(
             "3 repositorios | 1 con trabajo local | 2 sin medir",
             "3 repositorios | 0 con trabajo local | 2 sin medir"),
         "el mismo repositorio contado solo como local": texto.replace(
             "3 repositorios | 1 con trabajo local | 2 sin medir",
             "3 repositorios | 1 con trabajo local | 1 sin medir"),
+        "un CI rojo que la fila calla": texto.replace(
+            "sin medir (viaje) y ci rojo y sin fusionar y sucio",
+            "sin medir (viaje) y sin fusionar y sucio"),
     }
     for nombre, mutante in mutants.items():
         if not defectos(mutante):
@@ -431,6 +536,14 @@ def main(argumentos: List[str]) -> int:
                             help="carpeta cuyos repositorios de primer nivel forman el universo")
     analizador.add_argument("--con-fetch", action="store_true",
                             help="actualiza origin/main antes de medir la frontera de fusion")
+    frontera = analizador.add_mutually_exclusive_group()
+    frontera.add_argument("--con-ci", dest="ci", action="store_const", const="red",
+                          help="mide la cuarta frontera con `gh api` contra cada remoto (red)")
+    frontera.add_argument("--ci-fixture", dest="ci", metavar="JSON",
+                          help="mide la cuarta frontera desde una fixture, sin red")
+    frontera.add_argument("--sin-red", dest="ci", action="store_const", const="sin",
+                          help="declara la frontera de CI no medida; cada fila sale NO_MEDIDO "
+                               "y el RC no baja de 3")
     analizador.add_argument("--salida", type=Path, default=PANEL, help="ruta del markdown")
     analizador.add_argument("--nombres", action="store_true",
                             help="publica los nombres reales; sin esto, solo los repositorios "
@@ -439,8 +552,12 @@ def main(argumentos: List[str]) -> int:
     opciones = analizador.parse_args(argumentos)
     if opciones.self_test:
         return self_test()
+    if opciones.ci is None:
+        # El default silencioso seria `ci NO_MEDIDO` en todas las filas: una medicion que no se
+        # pidio no puede parecer un panel sano ni un panel rojo. Se exige declarar la frontera.
+        analizador.error("declara la cuarta frontera: --con-ci, --ci-fixture o --sin-red")
 
-    medicion = medir(opciones.raiz.resolve(), opciones.con_fetch, opciones.nombres)
+    medicion = medir(opciones.raiz.resolve(), opciones.con_fetch, opciones.nombres, opciones.ci)
     texto = rendir(medicion)
     problemas = defectos(texto)
     if not opciones.nombres:

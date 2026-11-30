@@ -23,12 +23,14 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 PUBLICADO = REPO_ROOT / "panel-de-estado.md"
 INSTRUMENTO = REPO_ROOT / "tools" / "estado_de_repos.py"
+GENERADOR = REPO_ROOT / "tools" / "panel_de_estado.py"
 
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 import panel_de_estado  # noqa: E402
@@ -78,12 +80,25 @@ class TestElPanelPublicado(unittest.TestCase):
     def test_declara_instante_rc_y_limites(self) -> None:
         self.assertRegex(self.texto, r"\*\*Medido:\*\* `\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ`")
         self.assertRegex(self.texto, r"\*\*Resultado:\*\* RC [0-3] ")
-        for numero in range(1, 7):
+        for numero in range(1, 10):
             self.assertRegex(self.texto, r"(?m)^%d\. \*\*" % numero)
+
+    def test_declara_como_midio_la_cuarta_frontera(self) -> None:
+        # Un panel que publica `ci VERDE` sin decir por que via lo midio es una promesa:
+        # la red se paga en la fila del encabezado o el lector no puede reproducir el corte.
+        self.assertRegex(self.texto, r"(?m)^\*\*Frontera de CI:.*\*\*")
+
+    def test_ningun_motivo_publica_el_error_de_la_api(self) -> None:
+        # El motivo del `NO_MEDIDO` sale de un vocabulario fijo. Si alguna vez copiara el
+        # texto de `gh api`, publicaria la ruta del repositorio y saltaria la redaccion.
+        for linea in _filas(self.texto):
+            self.assertNotIn("HTTP", linea)
+            self.assertNotIn("repos/", linea)
+            self.assertNotRegex(linea, r"\[\]|Error|\b404\b")
 
 
 class TestMutantesDelPanel(unittest.TestCase):
-    """Cuatro paneles rotos que el lector tiene que rechazar."""
+    """Los paneles rotos que el lector tiene que rechazar."""
 
     def setUp(self) -> None:
         self.texto = PUBLICADO.read_text(encoding="utf-8")
@@ -94,8 +109,10 @@ class TestMutantesDelPanel(unittest.TestCase):
                         "un panel mutado paso por bueno")
 
     def test_una_fila_limpia_con_un_conteo(self) -> None:
-        self._rechazado(re.sub(r"\| sucio 0 \| sin_empujar 0 \| sin_fusionar 0 \| limpio",
-                               "| sucio 0 | sin_empujar 0 | sin_fusionar 4 | limpio",
+        self._rechazado(re.sub(r"\| sucio 0 \| sin_empujar 0 \| sin_fusionar 0 \| ci VERDE "
+                               r"\([^)]*\) \| limpio",
+                               "| sucio 0 | sin_empujar 0 | sin_fusionar 4 | ci VERDE (1 en "
+                               "success de 1) | limpio",
                                self.texto, count=1))
 
     def test_un_total_que_no_cuadra(self) -> None:
@@ -105,15 +122,66 @@ class TestMutantesDelPanel(unittest.TestCase):
 
     def test_un_sin_medir_contado_como_limpio(self) -> None:
         self._rechazado(re.sub(r"\| sucio 0 \| sin_empujar NO_MEDIDO \| sin_fusionar NO_MEDIDO "
-                               r"\| sin medir \(viaje/fusión\)",
-                               "| sucio 0 | sin_empujar 0 | sin_fusionar 0 | limpio",
+                               r"\| ci NO_MEDIDO \([^)]*\) \| sin medir \(viaje/fusión/ci\)",
+                               "| sucio 0 | sin_empujar 0 | sin_fusionar 0 | ci VERDE (1 en "
+                               "success de 1) | limpio",
+                               self.texto, count=1))
+
+    def test_un_git_en_cero_con_el_ci_sin_medir_no_es_limpio(self) -> None:
+        # El falso verde que la cuarta frontera existe para matar: 0/0/0 y ningun CI medido.
+        self._rechazado(re.sub(r"\| sucio 0 \| sin_empujar 0 \| sin_fusionar 0 \| "
+                               r"ci NO_MEDIDO \([^)]*\) \| sin medir \(ci\)",
+                               "| sucio 0 | sin_empujar 0 | sin_fusionar 0 | "
+                               "ci NO_MEDIDO (sin workflows declarados) | limpio",
+                               self.texto, count=1))
+
+    def test_un_ci_rojo_callado(self) -> None:
+        self._rechazado(re.sub(r"\| ci ROJO \([^)]*\) \| ci rojo", "| ci ROJO (1 rojas de 1) | sucio",
                                self.texto, count=1))
 
     def test_una_frontera_de_viaje_omitida(self) -> None:
-        self._rechazado(re.sub(r"\| sucio 0 \| sin_empujar 1 \| sin_fusionar 1 \| "
-                               r"sin empujar y sin fusionar",
-                               "| sucio 0 | sin_empujar 1 | sin_fusionar 1 | sin fusionar",
+        self._rechazado(re.sub(r"\| sin empujar y sin fusionar", "| sin fusionar",
                                self.texto, count=1))
+
+
+class TestElGeneradorExigeLaCuartaFrontera(unittest.TestCase):
+    """El generador no adivina la cuarta frontera: la declara, o no escribe panel."""
+
+    def setUp(self) -> None:
+        self._caja = tempfile.TemporaryDirectory()
+        self.base = Path(self._caja.name)
+        self.addCleanup(self._caja.cleanup)
+        self.censo = self.base / "censo"
+        ruta = self.censo / "prueba"
+        ruta.mkdir(parents=True)
+        subprocess.run(["git", "init", "-q", "-b", "main", str(ruta)], check=True)
+        subprocess.run(["git", "-C", str(ruta), "-c", "user.email=p@e", "-c", "user.name=p",
+                        "commit", "-q", "--allow-empty", "-m", "uno"], check=True)
+        subprocess.run(["git", "-C", str(ruta), "remote", "add", "origin",
+                        "https://github.com/%s/prueba.git" % panel_de_estado.PROPIETARIO],
+                       check=True)
+
+    def _generar(self, *banderas: str):
+        salida = self.base / "panel.md"
+        corrida = subprocess.run(
+            [sys.executable, "-B", str(GENERADOR), "--raiz", str(self.censo),
+             "--salida", str(salida)] + list(banderas),
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
+        return corrida, salida
+
+    def test_sin_declarar_la_frontera_de_ci_no_escribe_panel(self) -> None:
+        corrida, salida = self._generar()
+        self.assertEqual(2, corrida.returncode, corrida.stdout + corrida.stderr)
+        self.assertFalse(salida.exists(), "escribio un panel sin saber como midio el CI")
+        self.assertIn("--con-ci", corrida.stderr)
+
+    def test_sin_red_publica_no_medido_y_nunca_limpio(self) -> None:
+        corrida, salida = self._generar("--sin-red")
+        texto = salida.read_text(encoding="utf-8")
+        self.assertEqual([], panel_de_estado.defectos(texto))
+        self.assertIn("ci NO_MEDIDO (no se midio: --sin-red)", texto)
+        self.assertNotIn("| limpio", texto)
+        self.assertEqual(3, corrida.returncode)
 
 
 class TestLasDosTranscripcionesDelUniverso(unittest.TestCase):
