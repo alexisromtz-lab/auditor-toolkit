@@ -78,6 +78,86 @@ class TestDatosEstructurados(unittest.TestCase):
                         f"JSON-LD anuncia {declarado - visible} que no estan en la pagina")
 
 
+class TestAtribucionSinCookies(unittest.TestCase):
+    """El canal de la visita: una tabla, dos copias y un desplegable que deben coincidir.
+
+    Medido el 30-Nov-2026, antes de este lector: `oferta.html` declaraba nueve canales,
+    la plantilla del issue ofrecia ocho —ninguno de los dos con `dev.to`, `Reddit` ni
+    `YouTube`, que son los canales del kit de distribucion—, e `index.html` no tenia
+    script: un visitante que llegaba con `?s=` desde un post perdia el canal antes de
+    ver el precio. Tres vocabularios y ninguno comparado contra los otros.
+    """
+
+    PROPIAS = ("index.html", "oferta.html")
+
+    def tabla(self, pagina: str, nombre: str) -> dict[str, str]:
+        html = leer(pagina)
+        bloque = re.search(rf"{nombre}\s*=\s*\{{(.*?)\}}", html, re.S)
+        self.assertIsNotNone(bloque, f"{pagina}: no declara {nombre}")
+        assert bloque is not None
+        pares = re.findall(r"'?([\w.]+)'?\s*:\s*'([^']*)'", bloque.group(1))
+        # Existencia, no piso: el tamano exacto lo fija la paridad entre paginas y el
+        # cruce contra el desplegable, no un numero escrito aqui.
+        self.assertTrue(pares, f"{pagina}: {nombre} quedo vacia o ilegible")
+        return dict(pares)
+
+    def test_las_dos_paginas_declaran_la_misma_tabla(self) -> None:
+        """Dos copias de una tabla divergen; el lector lo impide antes del navegador."""
+        for nombre in ("CANAL_NOMBRE", "CANAL_SINONIMOS"):
+            with self.subTest(tabla=nombre):
+                copias = {p: self.tabla(p, nombre) for p in self.PROPIAS}
+                self.assertEqual(copias["index.html"], copias["oferta.html"],
+                                 f"{nombre} difiere entre indice y oferta")
+
+    def test_ningun_sinonimo_apunta_a_un_canal_inexistente(self) -> None:
+        """`utm_source=twitter` que resuelve a `undefined` es atribucion perdida en silencio."""
+        nombres = self.tabla("oferta.html", "CANAL_NOMBRE")
+        sinonimos = self.tabla("oferta.html", "CANAL_SINONIMOS")
+        huerfanos = {k: v for k, v in sinonimos.items() if v not in nombres}
+        self.assertEqual(huerfanos, {}, f"sinonimos sin canal: {huerfanos}")
+
+    def test_cada_canal_tiene_su_opcion_en_la_plantilla_del_issue(self) -> None:
+        """Un canal sin opcion se colapsa en «Otra» y deja de distinguirse."""
+        texto = (REPO_ROOT / ".github" / "ISSUE_TEMPLATE" / "solicitud-auditoria.yml").read_text(
+            encoding="utf-8")
+        bloque = re.search(r"(?ms)^  - type: dropdown\n(.*?)id: canal\n(.*?)(?=^  - type:|\Z)",
+                           texto)
+        self.assertIsNotNone(bloque, "la plantilla no declara el desplegable del canal")
+        assert bloque is not None
+        opciones = {o.strip() for o in re.findall(r"(?m)^        - (.+)$", bloque.group(2))}
+        # Existencia, no piso: cuantas opciones hay lo decide la tabla de canales, que se
+        # compara unas lineas mas abajo por contencion exacta.
+        self.assertTrue(opciones, "el desplegable del canal quedo vacio")
+        faltan = {etiqueta.split(" (")[0] for etiqueta in
+                  self.tabla("oferta.html", "CANAL_NOMBRE").values()} - opciones
+        self.assertEqual(faltan, set(), f"canales sin opcion en el issue: {faltan}")
+
+    def test_el_canal_no_se_almanacena_ni_se_cuenta(self) -> None:
+        """La pagina promete no medir visitas: una cookie o un almacen la falsifican."""
+        prohibidos = ("localStorage", "sessionStorage", "document.cookie", "indexedDB")
+        for pagina in self.PROPIAS:
+            for marca in prohibidos:
+                with self.subTest(pagina=pagina, marca=marca):
+                    self.assertNotIn(marca, leer(pagina), f"{pagina} usa {marca}")
+
+    def test_el_indice_conserva_el_canal_al_saltar_al_precio(self) -> None:
+        """Sin esto el parametro moria en la puerta y la oferta recibia `null` siempre."""
+        indice = leer("index.html")
+        self.assertIn('a[href^="oferta.html"]', indice,
+                      "el indice no propaga el canal a la pieza con precio")
+        self.assertIn("utm_source", indice, "el indice no lee utm_source")
+        self.assertIn("s", indice)
+
+    def test_la_solicitud_copiada_lleva_el_origen(self) -> None:
+        """El correo sale de una cuenta ajena: si el origen no viaja escrito, no viaja."""
+        oferta = leer("oferta.html")
+        self.assertIn('id="copiar-solicitud"', oferta, "no hay boton para copiar la solicitud")
+        self.assertIn("'Origen: '", oferta, "la solicitud copiada no declara el origen")
+        self.assertIn("sin canal declarado", oferta,
+                      "sin canal no se declara la ausencia: se inventa un valor")
+        self.assertIn("utm_campaign", oferta, "la campana no se conserva al navegar")
+
+
 class TestSitemapYRobots(unittest.TestCase):
     def test_el_sitemap_lista_exactamente_las_paginas_servidas(self) -> None:
         arbol = ElementTree.parse(REPO_ROOT / "sitemap.xml")

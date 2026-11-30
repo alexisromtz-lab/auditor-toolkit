@@ -67,9 +67,15 @@ body:
         - X
         - Bluesky
         - Hacker News
-        - PyPI
         - dev.to
+        - Reddit
+        - YouTube
+        - Instagram
+        - PyPI
         - GitHub
+        - Tumblr
+        - Facebook
+        - Pinterest
         - Otra
     validations:
       required: false

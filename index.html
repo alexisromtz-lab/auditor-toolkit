@@ -141,5 +141,59 @@
     viaja con su ORCID para que la búsqueda no se parta en dos.
   </p>
 </main>
+<script>
+  // La puerta de entrada del embudo: un visitante que llega con `?s=` o `?utm_source=` desde
+  // YouTube, LinkedIn, dev.to o un hilo conserva el canal al saltar a la página con precio.
+  // Sin este bloque el parámetro moría aquí y la oferta lo recibía siempre vacío.
+  // La tabla es la misma en oferta.html; tests/test_seo_vitrina.py compara las dos copias
+  // contra el desplegable «¿Por dónde llegaste?» de la plantilla del issue.
+  const CANAL_NOMBRE = {
+    li: 'LinkedIn', x: 'X', xh: 'X (hilo)', bs: 'Bluesky', tb: 'Tumblr', fb: 'Facebook',
+    pin: 'Pinterest', hn: 'Hacker News', devto: 'dev.to', reddit: 'Reddit', yt: 'YouTube',
+    ig: 'Instagram', pypi: 'PyPI', gh: 'GitHub'
+  };
+  const CANAL_SINONIMOS = {
+    li: 'li', linkedin: 'li', 'linkedin.com': 'li', x: 'x', twitter: 'x', 'x.com': 'x',
+    xh: 'xh', bs: 'bs', bsky: 'bs', bluesky: 'bs', 'bsky.app': 'bs', tb: 'tb', tumblr: 'tb',
+    fb: 'fb', facebook: 'fb', pin: 'pin', pinterest: 'pin', hn: 'hn', hackernews: 'hn',
+    'news.ycombinator.com': 'hn', devto: 'devto', 'dev.to': 'devto', reddit: 'reddit',
+    'reddit.com': 'reddit', yt: 'yt', youtube: 'yt', 'youtu.be': 'yt', ig: 'ig',
+    instagram: 'ig', pypi: 'pypi', 'pypi.org': 'pypi', gh: 'gh', github: 'gh', 'github.com': 'gh'
+  };
+  const PARAMS = new URLSearchParams(location.search);
+
+  function clave(texto) {
+    const llave = (texto || '').trim().toLowerCase();
+    return Object.prototype.hasOwnProperty.call(CANAL_SINONIMOS, llave)
+      ? CANAL_SINONIMOS[llave] : null;
+  }
+
+  function canalDeLaVisita() {
+    const declarado = clave(PARAMS.get('s')) || clave(PARAMS.get('utm_source'));
+    if (declarado) return declarado;
+    try {
+      const origen = document.referrer ? new URL(document.referrer).hostname : '';
+      if (origen && !/(^|\.)alexisromtz-lab\.github\.io$/i.test(origen)) return clave(origen);
+    } catch (e) {
+      return null;
+    }
+    return null;
+  }
+
+  const campania = (PARAMS.get('utm_campaign') || '').toLowerCase()
+    .replace(/[^a-z0-9-]/g, '').slice(0, 24);
+  const canal = canalDeLaVisita();
+
+  // Solo la pieza con precio: los demos no llevan el script y un canal que pase por ellos se
+  // pierde. Se declara el límite en vez de prometer que el canal sobrevive a todo el sitio.
+  document.querySelectorAll('a[href^="oferta.html"]').forEach(function (el) {
+    if (!canal) return;
+    const [ruta, consulta] = (el.getAttribute('href') || '').split('?');
+    const destino = new URLSearchParams(consulta || '');
+    destino.set('s', canal);
+    if (campania) destino.set('utm_campaign', campania);
+    el.setAttribute('href', ruta + '?' + destino.toString());
+  });
+</script>
 </body>
 </html>
