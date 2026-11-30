@@ -273,6 +273,12 @@ apagado, y entonces nadie lo esta mirando. La cuarta frontera pregunta por las c
   tronco, una corrida en vuelo, o la API no responde. **Se imprime `NO_MEDIDO`, nunca `VERDE`**:
   tres fronteras de git en `0` con el CI sin mirar valen RC 3, no RC 0.
 
+Un tronco cuyo ultimo commit se escribio con `[skip ci]` —el commit de mantenimiento que este
+mismo repositorio escribe tras cada push— no tiene corridas que leer, asi que su fila sale
+`NO_MEDIDO` **aunque el commit anterior este en verde**: heredar ese `success` seria medir otro
+arbol, y es una medicion distinta que este corte declara no haber hecho. El panel lo publica en
+la fila en vez de rellenarlo.
+
 Solo cuentan las corridas de eventos de codigo (`push`, `pull_request`, `merge_group`,
 `workflow_dispatch`, `schedule`, `workflow_call`). Un evento `dynamic` es el despliegue de
 Pages: su `cancelled` dice que un despliegue fue sustituido, no que un check fallara. Excluirlo
