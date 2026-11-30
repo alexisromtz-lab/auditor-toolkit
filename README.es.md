@@ -240,25 +240,29 @@ inventarle una línea de `uvx` que se rompería al copiarla.
 
 ## El censo — lo que el instrumento dice de sí mismo
 
-[`panel-de-estado.md`](./panel-de-estado.md) es un corte **fechado**, no un estado vivo: 50
-repositorios de una máquina, cada uno con sus tres fronteras medidas por separado —`sucio` (árbol
-contra `HEAD`), `sin_empujar` (`HEAD` contra su upstream) y `sin_fusionar` (`HEAD` contra
-`origin/main`)—, más la tabla de límites y el único comando que reproduce el corte. Cuando una
-frontera no se puede medir, la fila dice `NO_MEDIDO` y el panel la cuenta en su propia columna: **una
-referencia ausente nunca se colapsa a cero**, que es justo el modo de fallo que este toolkit audita
-en otros.
+[`panel-de-estado.md`](./panel-de-estado.md) es un corte **fechado**, no un estado vivo: 52
+repositorios de una máquina, cada uno con sus cuatro fronteras medidas por separado —`sucio` (árbol
+contra `HEAD`), `sin_empujar` (`HEAD` contra su upstream), `sin_fusionar` (`HEAD` contra `origin/main`)
+y `ci` (¿el commit del tronco pasa sus propios checks?)—, más la tabla de límites y el único comando
+que reproduce el corte. Cuando una frontera no se puede medir, la fila dice `NO_MEDIDO` y el panel la
+cuenta en su propia columna: **una referencia ausente nunca se colapsa a cero**, que es justo el modo
+de fallo que este toolkit audita en otros.
 
-El corte del `2026-11-29T06:57:30Z` devuelve **RC 1**, y ese código es el producto: **31**
-repositorios limpios y **19** que no lo están —**4** con sólo el árbol sucio, **8** con trabajo
-confirmado sin integrar y **8** con alguna frontera sin medir, donde una fila cae en dos cuentas a
-propósito porque mide dos cosas distintas: los contadores del panel **no son disjuntos**, y el panel
-lo dice—. Un panel que informara `limpio` sobre los 50 sería un verde falso, no un censo.
+Casi todos los tableros llaman limpio a un repositorio cuando `git status` está vacío, aunque su CI
+esté apagado. Éste no puede: `limpio` exige `sucio = sin_empujar = sin_fusionar = 0` **y**
+`ci = VERDE`. El corte del `2026-11-30T02:31:31Z` devuelve **RC 1** — **23** repositorios limpios y el
+CI repartido en **36 VERDE · 5 ROJO · 11 NO_MEDIDO** —, y la prueba de que la cuarta frontera no es
+adorno es una fila que no se movió: `litellm-ttl` estaba en `4cd2b3f0811c` en el corte anterior y se
+publicaba `limpio`; en el mismo commit, con las tres fronteras de git en `0`, hoy se publica
+`sin medir (ci)` porque su tronco no tiene corridas de código que mirar. Tres filas más caen en esa
+posición —`0 | 0 | 0` y el CI sin medir—: cuatro en total. Un repositorio público vale por todo el
+ejercicio: nada cambió en él y el veredicto pasó de limpio a desconocido, que es para lo que sirve una
+medición.
 
-Cuatro de esas fronteras se cerraron en el mismo ciclo; el panel las nombra con su `HEAD` —
-`fsm-ledger-guard` `e2e33a4`, `litellm-ttl` `4cd2b3f0`, `red-green-sandbox` `d15e649` y
-`la-auditora` `77664d9`, las cuatro en `sucio 0 | sin_empujar 0 | sin_fusionar 0`—. Los repositorios
-privados de esa población se publican como alias `repo-NN` y con su rama retenida: el censo se puede
-reproducir sin convertir el inventario de trabajo de nadie en texto público.
+Los cinco troncos rojos son `failure` reales, no cancelaciones, y cuatro de ellos los produce un gate
+`ci-fail-closed` que falla cerrado a propósito, no un runner muerto. Los repositorios privados de la
+población se publican como alias `repo-NN` y con su rama retenida: el censo se puede reproducir sin
+convertir el inventario de trabajo de nadie en texto público.
 
 ## Pieza 1 · `pre-write-gate` (A2.1) — ¿esta escritura tiene derecho a ocurrir?
 
