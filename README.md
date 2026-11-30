@@ -42,6 +42,8 @@ Spanish version: [`README.es.md`](./README.es.md).
 
 **[→ open the demos](https://alexisromtz-lab.github.io/auditor-toolkit/)**
 
+Hire the audit behind them: **[CI forensics — fixed scope, published price](https://alexisromtz-lab.github.io/auditor-toolkit/oferta.html)**.
+
 Each demo is one self-contained page. None of them is a mock-up: the arithmetic
 running in your browser is a line-by-line port of a Python engine, and each
 `demo/<name>/` folder ships the frozen answer key plus the falsifier that proves
