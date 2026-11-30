@@ -23,6 +23,8 @@ Si un número de este README no tiene comando, es un error del README: repórtal
 
 **[→ abrir las demos](https://alexisromtz-lab.github.io/auditor-toolkit/)**
 
+Contrata la auditoría detrás de ellas: **[forense de CI — alcance fijo, precio publicado](https://alexisromtz-lab.github.io/auditor-toolkit/oferta.html)**.
+
 Cada demo es una sola página autocontenida. Ninguna es una maqueta: la aritmética
 que corre en tu navegador es un port línea por línea de un motor en Python, y la
 carpeta `demo/<nombre>/` publica el banco de respuestas congelado junto al
