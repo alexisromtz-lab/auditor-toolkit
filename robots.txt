@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://alexisromtz-lab.github.io/auditor-toolkit/sitemap.xml
