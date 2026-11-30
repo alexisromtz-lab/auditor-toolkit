@@ -159,6 +159,13 @@
     <li><b>Fronteras de acoplamiento.</b> Ciclos de importación que nunca rompen para tu propia suite
         porque la suite se escribió obedeciendo el orden que el ciclo impone — y sí rompen para un
         consumidor externo. <a href="https://github.com/alexisromtz-lab/auditor-toolkit/blob/main/case_studies/devto/encontre-2-bugs-reales-en-django-20261117.md">Caso completo, público</a>.</li>
+    <li><b>Higiene del repositorio, en cuatro fronteras.</b> Árbol contra <code>HEAD</code>,
+        <code>HEAD</code> contra su upstream, <code>HEAD</code> contra <code>origin/main</code> y el CI
+        del tronco. Un repositorio no se llama limpio porque <code>git status</code> esté vacío: si su
+        tronco no tiene corridas de código que mirar, el veredicto es <code>NO_MEDIDO</code>. Es el
+        instrumento que produce
+        <a href="https://github.com/alexisromtz-lab/auditor-toolkit/blob/main/panel-de-estado.md">el
+        censo público</a>, corrido sobre tus repositorios y entregado con el comando que lo reproduce.</li>
     <li><b>Invariantes de estado y conservación.</b> Ledgers, ingestas y máquinas de estados: que
         ninguna transición quede muda, que el dinero y los eventos que entran sean exactamente los que
         se contabilizan, y que un fallo a mitad de camino no deje el saldo en un estado que nadie declaró.</li>
@@ -229,26 +236,32 @@ uvx --from git+https://github.com/alexisromtz-lab/red-green-sandbox     redgreen
   <h2>El censo: lo que el instrumento dice de sí mismo</h2>
   <p>
     <a href="https://github.com/alexisromtz-lab/auditor-toolkit/blob/main/panel-de-estado.md">panel-de-estado.md</a>
-    es un corte <b>fechado</b>, no un estado vivo: 50 repositorios de una máquina, cada uno con sus tres
-    fronteras medidas por separado — <code>sucio</code> (árbol contra <code>HEAD</code>),
-    <code>sin_empujar</code> (<code>HEAD</code> contra su upstream) y <code>sin_fusionar</code>
-    (<code>HEAD</code> contra <code>origin/main</code>) —, más una tabla de límites y el comando que
-    reproduce el corte. Cuando una frontera no se puede medir, la fila dice <code>NO_MEDIDO</code> y el
-    panel cuenta esa fila aparte: una ausencia de referencia nunca se colapsa a cero.
+    es un corte <b>fechado</b>, no un estado vivo: 52 repositorios de una máquina, cada uno con sus
+    cuatro fronteras medidas por separado — <code>sucio</code> (árbol contra <code>HEAD</code>),
+    <code>sin_empujar</code> (<code>HEAD</code> contra su upstream), <code>sin_fusionar</code>
+    (<code>HEAD</code> contra <code>origin/main</code>) y <code>ci</code> (¿el commit del tronco pasa
+    sus propios checks?) —, más una tabla de límites y el comando que reproduce el corte. Cuando una
+    frontera no se puede medir, la fila dice <code>NO_MEDIDO</code> y el panel cuenta esa fila aparte:
+    una ausencia de referencia nunca se colapsa a cero.
   </p>
   <p>
-    El corte del <code>2026-11-29T06:57:30Z</code> devuelve <b>RC 1</b>, y ese RC es el producto:
-    <b>31</b> repositorios limpios y <b>19</b> que no lo están — <b>4</b> con sólo el árbol sucio,
-    <b>8</b> con commits confirmados sin integrar y <b>8</b> con alguna frontera sin medir, donde una
-    fila cae en dos cuentas a propósito porque mide dos cosas: los contadores del panel <b>no son
-    disjuntos</b> y el panel lo declara. Un panel que dijera <code>limpio</code> sobre los 50 sería un
-    verde falso, no un censo. Cuatro de esas fronteras se cerraron en el mismo ciclo y están nombradas
-    en el panel con su <code>HEAD</code>:
-    <code>fsm-ledger-guard</code> <code>e2e33a4</code>,
-    <code>litellm-ttl</code> <code>4cd2b3f0</code>,
-    <code>red-green-sandbox</code> <code>d15e649</code> y
-    <code>la-auditora</code> <code>77664d9</code> — las cuatro en <code>sucio 0 | sin_empujar 0 |
-    sin_fusionar 0</code>.
+    La mayoría de los tableros llama limpio a un repositorio cuando <code>git status</code> está
+    vacío, aunque su CI esté apagado. Éste no puede: <code>limpio</code> exige las tres fronteras de
+    git en <code>0</code> <b>y</b> <code>ci = VERDE</code>. El corte del
+    <code>2026-11-30T02:31:31Z</code> devuelve <b>RC 1</b>: <b>23</b> repositorios limpios y el CI
+    repartido en <b>36 VERDE · 5 ROJO · 11 NO_MEDIDO</b>. La prueba de que la cuarta frontera no es
+    adorno es una fila que no se movió: <code>litellm-ttl</code> estaba en
+    <code>4cd2b3f0811c</code> en el corte anterior y se publicaba <code>limpio</code>; en el mismo
+    commit, con las tres fronteras de git en <code>0</code>, hoy se publica <code>sin medir
+    (ci)</code> porque su tronco no tiene corridas de código que mirar. Cuatro filas del censo están
+    en esa posición: <code>0 | 0 | 0</code> y ninguna CI medida.
+  </p>
+  <p>
+    Los cinco troncos rojos son <code>failure</code> reales, no cancelaciones, y cuatro de ellos los
+    produce un gate <code>ci-fail-closed</code> que falla cerrado a propósito. Los contadores del
+    panel <b>no son disjuntos</b> —una fila cae en dos cuentas porque mide dos cosas— y el panel lo
+    declara en sus límites. Un panel que dijera <code>limpio</code> sobre los 52 sería un verde falso,
+    no un censo.
   </p>
 
   <h2>Antes de pedir nada: mira cómo se entrega</h2>

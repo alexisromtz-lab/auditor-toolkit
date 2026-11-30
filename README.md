@@ -253,24 +253,28 @@ given a `uvx` line that would break on paste.
 
 ## The census — what the instrument says about itself
 
-[`panel-de-estado.md`](./panel-de-estado.md) is a **dated cut**, not a live state: 50 repositories on
-one machine, each with its three frontiers measured separately — `sucio` (tree vs `HEAD`),
-`sin_empujar` (`HEAD` vs its upstream) and `sin_fusionar` (`HEAD` vs `origin/main`) — plus the table
-of limits and the one command that reproduces the cut. When a frontier cannot be measured the row
-says `NO_MEDIDO` and the panel counts it in its own column: **an absent reference is never collapsed
-to zero**, which is the failure mode the whole toolkit audits in others.
+[`panel-de-estado.md`](./panel-de-estado.md) is a **dated cut**, not a live state: 52 repositories on
+one machine, each with its four frontiers measured separately — `sucio` (tree vs `HEAD`),
+`sin_empujar` (`HEAD` vs its upstream), `sin_fusionar` (`HEAD` vs `origin/main`) and `ci` (does the
+commit on `origin/main` pass its own checks) — plus the table of limits and the one command that
+reproduces the cut. When a frontier cannot be measured the row says `NO_MEDIDO` and the panel counts
+it in its own column: **an absent reference is never collapsed to zero**, which is the failure mode
+the whole toolkit audits in others.
 
-The cut at `2026-11-29T06:57:30Z` returns **RC 1**, and that return code is the product: **31**
-repositories clean and **19** that are not — **4** with only a dirty tree, **8** with confirmed work
-not yet integrated and **8** with some frontier unmeasured, where one row lands in two counts on
-purpose because it measures two different things: the panel's counters are **not disjoint**, and the
-panel says so. A panel reporting `limpio` for all 50 would be a false green, not a census.
+Most dashboards call a repository clean when `git status` is empty, even when its CI is switched off.
+This one cannot: `limpio` requires `sucio = sin_empujar = sin_fusionar = 0` **and** `ci = VERDE`. The
+cut at `2026-11-30T02:31:31Z` returns **RC 1** — **23** repositories clean, CI split **36 VERDE ·
+5 ROJO · 11 NO_MEDIDO** — and the proof that the fourth frontier is not decoration is a row that did
+not move: `litellm-ttl` sat at `4cd2b3f0811c` in the previous cut and was published `limpio`; at the
+same commit, with the same three git frontiers at `0`, it now publishes `sin medir (ci)` because its
+trunk has no code runs to look at. Three rows land in that position — `0 | 0 | 0` and no measured CI —
+plus `litellm-ttl` makes four. One public repository is worth the whole exercise: nothing about it
+changed, and the verdict flipped from clean to unknown, which is what a measurement is for.
 
-Four of those frontiers closed in the same cycle; the panel names them with their `HEAD` —
-`fsm-ledger-guard` `e2e33a4`, `litellm-ttl` `4cd2b3f0`, `red-green-sandbox` `d15e649` and
-`la-auditora` `77664d9`, all four at `sucio 0 | sin_empujar 0 | sin_fusionar 0`. Private
-repositories in that population are published as `repo-NN` aliases with their branch names withheld:
-the census is reproducible without turning someone's working inventory into public text.
+The five red trunks are all real `failure` conclusions, not cancellations, and four of them are a
+`ci-fail-closed` gate failing closed on purpose rather than a dead runner. Private repositories in
+the population are published as `repo-NN` aliases with their branches withheld: the census is
+reproducible without turning someone's working inventory into public text.
 
 ## Piece 1 · `pre-write-gate` (A2.1) — does this write have the right to happen?
 
