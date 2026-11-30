@@ -347,9 +347,11 @@ env -i PATH="$PATH" python3 -B verificar_recibo_externo.py \
         Escribir el correo
       </a>
       <button class="boton secundario" id="copiar" type="button">Copiar la dirección</button>
+      <button class="boton secundario" id="copiar-solicitud" type="button">Copiar la solicitud</button>
     </div>
     <span class="direccion">alexis@tiendasplatino.com.mx</span>
     <p class="aviso-copia" id="aviso" role="status" aria-live="polite"></p>
+    <p class="aviso-copia" id="aviso-solicitud" role="status" aria-live="polite"></p>
     <p class="en" style="margin:.75rem 0 0">
       El formulario de GitHub deja la solicitud en un registro público: sirve si prefieres no
       escribir a un correo personal. Los tres campos del correo son los mismos.
@@ -362,39 +364,108 @@ env -i PATH="$PATH" python3 -B verificar_recibo_externo.py \
     Los cuatro repositorios de arriba son el mismo criterio aplicado a proyectos que no me pagaron nada.
   </p>
   <p class="regla">
-    Esta página no mide visitas. Mide solicitudes: si el issue aparece en el repositorio o el correo
-    llega, funcionó. El canal viaja en el asunto del correo y en el campo «¿Por dónde llegaste?» del
-    formulario, no en una cookie.
+    Esta página no mide visitas: no hay contador que redacte el origen. El canal viaja en la URL
+    (<code>?s=</code> o <code>?utm_source=</code>, sin cookies y sin almacenamiento), se conserva
+    al pasar al índice y al volver, y llega escrito en el asunto del correo, en el título del issue
+    y en la solicitud que copias. Un enlace sin canal deja el origen como «sin canal declarado»:
+    no se deduce, se declara.
     Los datos de los tres demos del escaparate son de otra línea —
     <a href="./">vuelve al índice</a> si lo que buscabas era código ejecutable, no un servicio.
   </p>
 </main>
 <script>
   const direccion = 'alexis@tiendasplatino.com.mx';
-  const boton = document.getElementById('copiar');
   const aviso = document.getElementById('aviso');
+  const avisoSolicitud = document.getElementById('aviso-solicitud');
 
-  // El canal viaja en la URL (`?s=li`), puesta por el encolador en cada variante.
-  // Solo se reescribe el asunto: el cuerpo se deja byte a byte, porque
-  // `URLSearchParams` recodifica `%20` como `+` y el correo lo mostraría crudo.
+  // Atribución sin cookies y sin almacenamiento: el canal vive en la URL y viaja en la solicitud.
+  // `canal` es una clave cerrada; si no se reconoce, el origen queda «sin canal declarado».
+  // La tabla es la misma en index.html y aquí, y tests/test_seo_vitrina.py compara las dos
+  // copias contra el desplegable «¿Por dónde llegaste?» de la plantilla del issue.
   const CANAL_NOMBRE = {
-    li: 'LinkedIn', x: 'X', xh: 'X (hilo)', bs: 'Bluesky',
-    tb: 'Tumblr', fb: 'Facebook', hn: 'Hacker News', pin: 'Pinterest'
+    li: 'LinkedIn', x: 'X', xh: 'X (hilo)', bs: 'Bluesky', tb: 'Tumblr', fb: 'Facebook',
+    pin: 'Pinterest', hn: 'Hacker News', devto: 'dev.to', reddit: 'Reddit', yt: 'YouTube',
+    ig: 'Instagram', pypi: 'PyPI', gh: 'GitHub'
   };
-  const canal = new URLSearchParams(location.search).get('s');
-  const nombreCanal = canal && CANAL_NOMBRE[canal];
-  if (nombreCanal) {
-    const enlace = document.querySelector('a[href^="mailto:"]');
-    const asunto = encodeURIComponent('Auditoría de CI — vía ' + nombreCanal);
-    if (enlace) enlace.href = enlace.href.replace(/([?&]subject=)[^&]*/, '$1' + asunto);
+  const CANAL_SINONIMOS = {
+    li: 'li', linkedin: 'li', 'linkedin.com': 'li', x: 'x', twitter: 'x', 'x.com': 'x',
+    xh: 'xh', bs: 'bs', bsky: 'bs', bluesky: 'bs', 'bsky.app': 'bs', tb: 'tb', tumblr: 'tb',
+    fb: 'fb', facebook: 'fb', pin: 'pin', pinterest: 'pin', hn: 'hn', hackernews: 'hn',
+    'news.ycombinator.com': 'hn', devto: 'devto', 'dev.to': 'devto', reddit: 'reddit',
+    'reddit.com': 'reddit', yt: 'yt', youtube: 'yt', 'youtu.be': 'yt', ig: 'ig',
+    instagram: 'ig', pypi: 'pypi', 'pypi.org': 'pypi', gh: 'gh', github: 'gh', 'github.com': 'gh'
+  };
+  const PARAMS = new URLSearchParams(location.search);
+
+  function clave(texto) {
+    const llave = (texto || '').trim().toLowerCase();
+    return Object.prototype.hasOwnProperty.call(CANAL_SINONIMOS, llave)
+      ? CANAL_SINONIMOS[llave] : null;
   }
 
-  async function copiar() {
+  function canalDeLaVisita() {
+    const declarado = clave(PARAMS.get('s')) || clave(PARAMS.get('utm_source'));
+    if (declarado) return declarado;
     try {
-      await navigator.clipboard.writeText(direccion);
+      const origen = document.referrer ? new URL(document.referrer).hostname : '';
+      if (origen && !/(^|\.)alexisromtz-lab\.github\.io$/i.test(origen)) return clave(origen);
+    } catch (e) {
+      return null;
+    }
+    return null;
+  }
+
+  const campania = (PARAMS.get('utm_campaign') || '').toLowerCase()
+    .replace(/[^a-z0-9-]/g, '').slice(0, 24);
+  const canal = canalDeLaVisita();
+  const marca = canal ? CANAL_NOMBRE[canal] + (campania ? ' · ' + campania : '') : '';
+
+  // El canal sobrevive al único salto del embudo —índice → oferta, y vuelta—. Los demos no
+  // llevan el script: un enlace que pase por ellos pierde el canal, y se declara en vez de
+  // prometerse. Un enlace absoluto o con esquema se deja intacto.
+  document.querySelectorAll('a[href^="oferta.html"], a[href="index.html"], a[href="./"]')
+    .forEach(function (el) {
+      if (!canal) return;
+      const [ruta, consulta] = (el.getAttribute('href') || '').split('?');
+      const destino = new URLSearchParams(consulta || '');
+      destino.set('s', canal);
+      if (campania) destino.set('utm_campaign', campania);
+      el.setAttribute('href', ruta + '?' + destino.toString());
+    });
+
+  if (canal) {
+    // Solo se reescribe el asunto: el cuerpo se deja byte a byte, porque `URLSearchParams`
+    // recodifica `%20` como `+` y el correo lo mostraría crudo.
+    const enlace = document.querySelector('a[href^="mailto:"]');
+    if (enlace) {
+      const asunto = encodeURIComponent('Auditoría de CI — vía ' + marca);
+      enlace.href = enlace.href.replace(/([?&]subject=)[^&]*/, '$1' + asunto);
+    }
+    // El título del issue es lo único que GitHub prellena sin depender del desplegable: el
+    // canal queda visible y buscable en el registro público aunque nadie toque ese campo.
+    const issue = document.querySelector('a[href*="issues/new?template="]');
+    if (issue) {
+      const titulo = encodeURIComponent('Solicitud de auditoría — vía ' + marca);
+      issue.href = issue.href.replace(/([?&]title=)[^&]*/, '') + '&title=' + titulo;
+    }
+  }
+
+  function solicitud() {
+    return [
+      'Repositorio público: ',
+      'Proveedor de CI (GitHub Actions / GitLab / Jenkins / Buildkite): ',
+      'Job que me preocupa: ',
+      'Tramo que me interesa (150 / 350 / 600): ',
+      'Origen: ' + (marca || 'sin canal declarado')
+    ].join('\n');
+  }
+
+  async function copiar(texto, destino, etiqueta) {
+    try {
+      await navigator.clipboard.writeText(texto);
     } catch (e) {
       const campo = document.createElement('textarea');
-      campo.value = direccion;
+      campo.value = texto;
       campo.setAttribute('readonly', '');
       campo.style.position = 'fixed';
       campo.style.opacity = '0';
@@ -403,11 +474,17 @@ env -i PATH="$PATH" python3 -B verificar_recibo_externo.py \
       document.execCommand('copy');
       document.body.removeChild(campo);
     }
-    aviso.textContent = 'Copiada: ' + direccion;
-    setTimeout(() => { aviso.textContent = ''; }, 4000);
+    destino.textContent = etiqueta;
+    setTimeout(function () { destino.textContent = ''; }, 4000);
   }
 
-  boton.addEventListener('click', copiar);
+  document.getElementById('copiar').addEventListener('click', function () {
+    copiar(direccion, aviso, 'Copiada: ' + direccion);
+  });
+  document.getElementById('copiar-solicitud').addEventListener('click', function () {
+    const texto = solicitud();
+    copiar(texto, avisoSolicitud, 'Copiada: ' + texto.split('\n').length + ' líneas, con origen');
+  });
 </script>
 </body>
 </html>
